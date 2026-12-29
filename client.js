@@ -3,6 +3,51 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
+
+// ---------- Visual quality switches + lightweight per-frame profiler ----------
+const perf = { water: 0, local: 0, remote: 0, camera: 0, render: 0, labels: 0 };
+const perfSamples = Object.fromEntries(Object.keys(perf).map(k => [k, 0]));
+let perfFrames = 0, perfUiClock = 0;
+function setVisualFlag(key, value) {
+  visualSettings[key] = value ? 1 : 0;
+  for (const u of surfaceUniforms) {
+    if (key === 'noise') u.gkNoiseOn.value = visualSettings[key];
+    if (key === 'normal') u.gkNormalOn.value = visualSettings[key];
+    if (key === 'roughness') u.gkRoughOn.value = visualSettings[key];
+  }
+  if (key === 'noise') waterUniforms.gkNoiseOn.value = visualSettings[key];
+  if (key === 'normal') waterUniforms.gkNormalOn.value = visualSettings[key];
+  if (key === 'roughness') waterUniforms.gkRoughOn.value = visualSettings[key];
+}
+function setupVisualControls() {
+  const toggle = $('visualBtn'), panel = $('visualPanel');
+  if (!toggle || !panel) return;
+  toggle.onclick = () => { panel.hidden = !panel.hidden; };
+  for (const key of ['noise','normal','roughness']) {
+    const input = $('fx-' + key);
+    input.addEventListener('change', () => setVisualFlag(key, input.checked));
+  }
+  $('perfBtn').onclick = () => { $('perfPanel').hidden = !$('perfPanel').hidden; };
+}
+setupVisualControls();
+function recordPerf(key, start) { perfSamples[key] += performance.now() - start; }
+function updatePerfPanel(dt) {
+  perfFrames++;
+  perfUiClock += dt;
+  if (perfUiClock < .5) return;
+  const fps = perfFrames / perfUiClock;
+  const rows = Object.keys(perfSamples).map(k => ({ name:k, ms:perfSamples[k]/perfFrames })).sort((a,b)=>b.ms-a.ms);
+  $('fpsValue').textContent = `${fps.toFixed(0)} FPS`;
+  $('perfRows').replaceChildren(...rows.map(row => {
+    const div=document.createElement('div'); div.className='perf-row';
+    const label=document.createElement('span'); label.textContent=row.name;
+    const value=document.createElement('b'); value.textContent=`${row.ms.toFixed(3)} ms`;
+    div.append(label,value); return div;
+  }));
+  for (const k of Object.keys(perfSamples)) perfSamples[k]=0;
+  perfFrames=0; perfUiClock=0;
+}
+
 const DISTRICTS = ['Thiruvananthapuram','Kollam','Pathanamthitta','Alappuzha','Kottayam','Idukki','Ernakulam','Thrissur','Palakkad','Malappuram','Kozhikode','Wayanad','Kannur','Kasaragod'];
 DISTRICTS.forEach(d => $('district').add(new Option(d)));
 
@@ -33,7 +78,69 @@ scene.add(sun, sun.target);
 
 // ---------- Shape helpers ----------
 const mats = {};
-const mat = c => mats[c] ||= new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+const visualSettings = { noise: 1, normal: 1, roughness: 1 };
+const surfaceUniforms = [];
+function materialProfile(hex) {
+  const c = new THREE.Color(hex), hsl = {}; c.getHSL(hsl);
+  if (hsl.h > .18 && hsl.h < .43 && hsl.s > .25) return { roughness: .9, kind: 1 }; // foliage
+  if (hsl.h < .08 && hsl.s > .25) return { roughness: .78, kind: 2 }; // wood / clay
+  if (hsl.s < .16 && hsl.l < .42) return { roughness: .94, kind: 3 }; // asphalt / dark stone
+  if (hsl.s < .2) return { roughness: .88, kind: 4 }; // stone / concrete
+  return { roughness: .86, kind: 5 }; // painted / fabric-like surfaces
+}
+const surfaceShader = /* glsl */`
+  varying vec3 vGKWorldPos;
+  float gkHash(vec3 p) { p = fract(p * 0.3183099 + vec3(.1,.2,.3)); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+  float gkNoise(vec3 p) {
+    vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+    return mix(mix(mix(gkHash(i),gkHash(i+vec3(1,0,0)),f.x),mix(gkHash(i+vec3(0,1,0)),gkHash(i+vec3(1,1,0)),f.x),f.y),
+               mix(mix(gkHash(i+vec3(0,0,1)),gkHash(i+vec3(1,0,1)),f.x),mix(gkHash(i+vec3(0,1,1)),gkHash(i+vec3(1,1,1)),f.x),f.y),f.z);
+  }
+  float gkFbm(vec3 p) {
+    float n=0.0, a=.56; n += gkNoise(p)*a; p*=2.03; a*=.5; n += gkNoise(p)*a;
+    p*=2.07; a*=.5; n += gkNoise(p)*a; return n/(.56+.28+.14);
+  }
+`;
+const surfaceNoiseFunctions = surfaceShader.replace('varying vec3 vGKWorldPos;','');
+function decorateMaterial(material, profile) {
+  const uniforms = {
+    gkNoiseOn: { value: visualSettings.noise }, gkNormalOn: { value: visualSettings.normal },
+    gkRoughOn: { value: visualSettings.roughness }, gkBaseRough: { value: profile.roughness },
+    gkKind: { value: profile.kind }, gkTime: { value: 0 }
+  };
+  surfaceUniforms.push(uniforms);
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGKWorldPos;');
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGKWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${surfaceShader}\nuniform float gkNoiseOn; uniform float gkNormalOn; uniform float gkRoughOn; uniform float gkBaseRough; uniform float gkKind;`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float gkBroad = gkFbm(vGKWorldPos * .105);
+      float gkMedium = gkFbm(vGKWorldPos * .62 + 19.7);
+      float gkFine = gkFbm(vGKWorldPos * 3.7 + 43.1);
+      float gkWear = smoothstep(.28,.72,gkBroad*.58 + gkMedium*.42);
+      float gkDistanceFade = 1.0 - smoothstep(28.0, 92.0, distance(cameraPosition, vGKWorldPos));
+      float gkMaterialTint = (gkBroad-.5)*.18 + (gkMedium-.5)*.095 + (gkFine-.5)*.035;
+      float gkDamp = smoothstep(.62,.83,gkFbm(vGKWorldPos*.19+vec3(11.0,4.0,8.0)));
+      diffuseColor.rgb *= 1.0 + gkNoiseOn * gkDistanceFade * (gkMaterialTint - gkWear*.018);
+      if (gkKind < 1.5) diffuseColor.rgb *= 1.0 + gkNoiseOn * gkDistanceFade * (gkMedium-.5)*.18;
+      if (gkKind > 1.5 && gkKind < 3.5) diffuseColor.rgb *= 1.0 - gkNoiseOn * gkDistanceFade * gkWear*.045;
+    `);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      float gkRoughNoise = (gkBroad-.5)*.18 + (gkMedium-.5)*.13 + (gkFine-.5)*.055;
+      float gkDampPatch = smoothstep(.64,.86,gkFbm(vGKWorldPos*.22+vec3(6.0,17.0,2.0)));
+      roughnessFactor = clamp(gkBaseRough + gkRoughOn*gkDistanceFade*(gkRoughNoise - gkDampPatch*.18), .08, .99);
+    `);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      float gkMicro = gkFbm(vGKWorldPos*5.8+vec3(3.0,9.0,2.0));
+      float gkSlopeX = dFdx(gkMicro), gkSlopeY = dFdy(gkMicro);
+      normal = normalize(normal + gkNormalOn * gkDistanceFade * vec3(-gkSlopeX*1.8, -gkSlopeY*1.8, 0.0));
+    `);
+  };
+  material.customProgramCacheKey = () => 'gk-surface-v3';
+  return material;
+}
+const mat = c => mats[c] ||= decorateMaterial(new THREE.MeshStandardMaterial({ color: c, flatShading: true, ...materialProfile(c) }), materialProfile(c));
 function mesh(g, c, x, y, z, parent) {
   const m = new THREE.Mesh(g, mat(c));
   m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
@@ -49,15 +156,42 @@ const pos = ground.attributes.position, cols = [];
 for (let i = 0; i < pos.count; i++) {
   const x = pos.getX(i), z = pos.getZ(i), d = Math.abs(x - riverX(z));
   if (d < 6) pos.setY(i, -1.6);
-  const c = new THREE.Color(d < 8 ? '#c9a86a' : (Math.sin(x * .3) * Math.cos(z * .25) > 0 ? '#4f9a3c' : '#5aa844'));
+  const c = new THREE.Color(d < 8 ? '#bda16d' : '#548d42');
   cols.push(c.r, c.g, c.b);
 }
 ground.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
 ground.computeVertexNormals();
-const land = new THREE.Mesh(ground, new THREE.MeshLambertMaterial({ vertexColors: true }));
-land.receiveShadow = true; scene.add(land);
-const water = new THREE.Mesh(new THREE.PlaneGeometry(160, 160, 80, 80),
-  new THREE.MeshStandardMaterial({ color: '#2c8f95', roughness: .2, metalness: .35, flatShading: true }));
+const landMaterial = decorateMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), { roughness: .92, kind: 1 });
+land.receiveShadow = true; land.material = landMaterial; scene.add(land);
+const waterGeometry = new THREE.PlaneGeometry(160, 160, 80, 80);
+const waterMaterial = new THREE.MeshStandardMaterial({ color: '#2c8f95', roughness: .24, metalness: .08, flatShading: true });
+const waterUniforms = { gkTime: { value: 0 }, gkNoiseOn: { value: 1 }, gkNormalOn: { value: 1 }, gkRoughOn: { value: 1 } };
+waterMaterial.onBeforeCompile = shader => {
+  Object.assign(shader.uniforms, waterUniforms);
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float gkTime; varying vec3 vGKWaterWorld; varying float vGKWave;');
+  shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    float gkWave = sin(transformed.x*.8 + gkTime*1.6)*.08 + cos(transformed.y*.6 + gkTime)*.08;
+    transformed.z += gkWave; vGKWave = gkWave;
+    vGKWaterWorld = (modelMatrix * vec4(transformed,1.0)).xyz;
+  `);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 vGKWaterWorld; varying float vGKWave; uniform float gkNoiseOn; uniform float gkNormalOn; uniform float gkRoughOn;
+    ${surfaceNoiseFunctions}`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    float wBroad=gkFbm(vGKWaterWorld*.08), wMid=gkFbm(vGKWaterWorld*.48+13.0), wFine=gkFbm(vGKWaterWorld*2.2+29.0);
+    float wFade=1.0-smoothstep(35.0,105.0,distance(cameraPosition,vGKWaterWorld));
+    diffuseColor.rgb *= 1.0 + gkNoiseOn*wFade*((wBroad-.5)*.12+(wMid-.5)*.06+(wFine-.5)*.025);
+  `);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+    float wDamp=smoothstep(.58,.82,gkFbm(vGKWaterWorld*.16+vec3(4.0,2.0,9.0)));
+    roughnessFactor=clamp(roughnessFactor+gkRoughOn*wFade*((wMid-.5)*.07-wDamp*.08),.08,.48);
+  `);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    normal=normalize(normal+gkNormalOn*wFade*vec3(-dFdx(vGKWave)*1.2,-dFdy(vGKWave)*1.2,0.0));
+  `);
+};
+waterMaterial.customProgramCacheKey = () => 'gk-water-gpu-v2';
+const water = new THREE.Mesh(waterGeometry, waterMaterial);
 water.rotation.x = -Math.PI / 2; water.position.y = -.6; scene.add(water);
 
 // ---------- Village ----------
@@ -327,10 +461,11 @@ joy.onpointerup = joy.onpointercancel = () => { stick.x = stick.y = 0; $('knob')
 const clock = new THREE.Clock(), focus = new THREE.Vector3(0, 1.5, 0);
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
-  const w = water.geometry.attributes.position;
-  for (let i = 0; i < w.count; i++) w.setZ(i, Math.sin(w.getX(i) * .8 + t * 1.6) * .08 + Math.cos(w.getY(i) * .6 + t) * .08);
-  w.needsUpdate = true;
+  let mark = performance.now();
+  waterUniforms.gkTime.value = t;
+  recordPerf('water', mark);
 
+  mark = performance.now();
   if (me) {
     const p = me.root.position;
     let ix = stick.x + !!(keys.KeyD || keys.ArrowRight) - !!(keys.KeyA || keys.ArrowLeft);
@@ -358,6 +493,8 @@ renderer.setAnimationLoop(() => {
       if (json !== sent && socket.connected) { socket.emit('move', state); sent = json; }
     }
   }
+  recordPerf('local', mark);
+  mark = performance.now();
   const k = 1 - Math.exp(-12 * dt);
   for (const [id, o] of others) {
     const moving = Math.hypot(o.target.x - o.root.position.x, o.target.z - o.root.position.z) > .08;
@@ -370,9 +507,14 @@ renderer.setAnimationLoop(() => {
       pc.audio.muted = d > 25; pc.audio.volume = Math.max(0, 1 - d / 25);
     }
   }
+  recordPerf('remote', mark);
+  mark = performance.now();
   const dist = me ? 10 : 30;
   camera.position.set(focus.x + Math.sin(yaw) * Math.cos(pitch) * dist, focus.y + Math.sin(pitch) * dist, focus.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   camera.lookAt(focus);
   sun.position.set(focus.x - 35, 30, focus.z + 20); sun.target.position.copy(focus);
-  renderer.render(scene, camera); labels.render(scene, camera);
+  recordPerf('camera', mark);
+  mark = performance.now(); renderer.render(scene, camera); recordPerf('render', mark);
+  mark = performance.now(); labels.render(scene, camera); recordPerf('labels', mark);
+  updatePerfPanel(dt);
 });

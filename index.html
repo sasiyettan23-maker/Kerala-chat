@@ -21,6 +21,21 @@
 <div id="hud" hidden>
   <button id="listBtn" class="glass">👥 <span id="count">1</span></button>
   <button id="mic" class="glass">🎙️ Voice off</button>
+  <button id="visualBtn" class="glass">🎨 Visual</button>
+  <button id="perfBtn" class="glass">📊 Perf</button>
+  <div id="visualPanel" class="glass" hidden>
+    <strong>Surface quality</strong>
+    <label><input id="fx-noise" type="checkbox" checked> Procedural noise</label>
+    <label><input id="fx-normal" type="checkbox" checked> Micro normal detail</label>
+    <label><input id="fx-roughness" type="checkbox" checked> Roughness variation</label>
+    <small>Switch each effect on/off to compare.</small>
+  </div>
+  <div id="perfPanel" class="glass" hidden>
+    <div class="perf-head"><strong>Frame profiler</strong><b id="fpsValue">-- FPS</b></div>
+    <small>Rolling CPU time per frame · slowest first</small>
+    <div id="perfRows"></div>
+    <small>GPU shader execution is not included in these CPU timings.</small>
+  </div>
   <div id="list" class="glass" hidden></div>
   <div id="chat" class="glass">
     <div class="row"><button id="fold">💬</button><button id="mode">Global chat</button></div>

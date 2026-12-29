@@ -2,7 +2,7 @@ const express = require('express');
 const app = express();
 const server = require('http').createServer(app);
 const io = require('socket.io')(server, { maxHttpBufferSize: 1e5 });
-app.use(express.static(__dirname));
+app.use(express.static(__dirname + '/public'));
 
 const players = {};
 const ROOM = 'village', RANGE = 25;

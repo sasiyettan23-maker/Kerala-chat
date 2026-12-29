@@ -26,3 +26,15 @@ button { background: #e9a52b; color: #20150a; font-weight: 800; cursor: pointer;
 .tag b { background: #0f3d35cc; color: #fff6e0; padding: 1px 8px; border-radius: 8px; font-size: 12px; white-space: nowrap; }
 .bubble { background: #fff6e0; color: #20150a; padding: 5px 10px; border-radius: 12px; margin: 0 auto 4px; width: max-content; max-width: 200px; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
 @media (pointer: coarse) { #joy { display: block; } #chat { bottom: 145px; } #log { height: 80px; } }
+
+#visualBtn { top: 58px; left: 10px; }
+#perfBtn { top: 106px; left: 10px; }
+#visualPanel, #perfPanel { position: fixed; z-index: 8; top: 152px; left: 10px; width: min(250px, 78vw); padding: 11px; display: grid; gap: 8px; color: #fff6e0; }
+#visualPanel label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+#visualPanel input { width: 18px; height: 18px; accent-color: #e9a52b; }
+#visualPanel small, #perfPanel small { opacity: .82; font-size: 11px; line-height: 1.35; }
+#perfPanel { top: 152px; width: min(280px, 84vw); }
+.perf-head, .perf-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.perf-row { font-size: 12px; border-top: 1px solid #ffffff24; padding-top: 3px; }
+.perf-row b { font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) { #visualBtn { top: 58px; } #perfBtn { top: 106px; } #visualPanel, #perfPanel { top: 152px; } }
