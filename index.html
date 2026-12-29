@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0d352b">
+  <title>Little Kerala — God's Own World</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+</head>
+<body>
+  <main id="landing" class="landing">
+    <div class="landing-sky"></div><div class="sun-glow"></div>
+    <div class="palm palm-left">🌴</div><div class="palm palm-right">🌴</div>
+    <div class="landing-content">
+      <div class="brand-mark">🌿</div>
+      <p class="eyebrow">GOD'S OWN COUNTRY</p>
+      <h1>Little <span>Kerala</span></h1>
+      <p class="tagline">A little world. A thousand places to discover.</p>
+      <div class="landing-badges"><span>🌴 Nature</span><span>🛶 Backwaters</span><span>🏡 Village life</span></div>
+      <button id="guestLogin" class="primary-btn">Explore as Guest <span>→</span></button>
+      <button id="googleLogin" class="google-btn"><b>G</b> Continue with Google</button>
+      <p id="loginNote" class="login-note">Guest world is ready. Sign in to meet friends online.</p>
+      <p class="tiny-note">Microphone is always opt-in. You choose when to enable voice.</p>
+    </div>
+    <div class="landing-bottom">🌺 കേരളം · KERALA · കേരളം 🌺</div>
+  </main>
+
+  <section id="game" class="game hidden">
+    <div id="world"></div>
+    <header class="topbar">
+      <div class="mini-brand"><span>🌿</span><b>Little Kerala</b></div>
+      <div class="top-actions">
+        <button class="round-btn" id="friendsBtn" title="Friends">👥<i id="friendCount">0</i></button>
+        <button class="round-btn" id="profileBtn" title="Profile">🙂</button>
+      </div>
+    </header>
+    <div class="place-pill"><span class="live-dot"></span><span id="currentPlace">Kerala • Welcome</span></div>
+    <div class="population-strip">
+      <div><small>POPULAR PLACES</small><b>1 · Kochi</b></div>
+      <div><small>EXPLORE</small><b>2 · Kozhikode</b></div>
+      <div><small>DISCOVER</small><b>3 · Thrissur</b></div>
+    </div>
+    <aside class="right-rail">
+      <button class="rail-btn" id="compassBtn"><span>🧭</span><small>Places</small></button>
+      <button class="rail-btn" id="vehicleBtn"><span>🚙</span><small>Ride</small></button>
+      <button class="rail-btn" id="emoteBtn"><span>✨</span><small>Emotes</small></button>
+      <button class="rail-btn" id="voiceBtn"><span>🎙️</span><small>Voice</small></button>
+    </aside>
+    <div class="bottom-hud">
+      <div class="move-pad" id="movePad"><span class="pad-center">●</span><span class="pad-up">▲</span><span class="pad-down">▼</span><span class="pad-left">◀</span><span class="pad-right">▶</span></div>
+      <div class="hud-hint">Drag to look around · Use pad to walk</div>
+      <button class="map-fab" id="mapBtn">🗺️</button>
+    </div>
+    <div id="panelBackdrop" class="panel-backdrop hidden"></div>
+    <section id="placesPanel" class="side-panel hidden">
+      <div class="panel-head"><div><small>DISCOVER THE STATE</small><h2>Explore Kerala</h2></div><button class="close-btn" data-close>×</button></div>
+      <div class="panel-search"><span>⌕</span><input id="placeSearch" placeholder="Search districts or places"></div>
+      <div class="category-row"><button class="cat active" data-category="All">All</button><button class="cat" data-category="Nature">🌿 Nature</button><button class="cat" data-category="Heritage">🏰 Heritage</button><button class="cat" data-category="Water">🌊 Water</button></div>
+      <div id="placeList" class="place-list"></div>
+    </section>
+    <section id="profilePanel" class="modal-card hidden">
+      <div class="panel-head"><div><small>YOUR LITTLE WORLD</small><h2>My Profile</h2></div><button class="close-btn" data-close>×</button></div>
+      <div class="avatar-preview" id="avatarPreview">🙂</div>
+      <label class="field-label">Display name<input id="playerName" maxlength="18" placeholder="Your name"></label>
+      <label class="field-label">Outfit<select id="outfitSelect"><option value="casual">Kerala casual</option><option value="traditional">Traditional mundu / settu</option><option value="traveller">Traveller</option><option value="farmer">Village farmer</option></select></label>
+      <label class="field-label">Outfit colour<input id="outfitColor" type="color" value="#e2a64b"></label>
+      <button id="saveProfile" class="primary-btn">Save profile</button>
+    </section>
+    <section id="friendsPanel" class="side-panel hidden">
+      <div class="panel-head"><div><small>PLAY TOGETHER</small><h2>Friends</h2></div><button class="close-btn" data-close>×</button></div>
+      <p class="panel-copy">Players currently online in this world.</p><div id="friendsList" class="friends-list"><div class="empty-state">You're the first explorer here. Invite a friend!</div></div>
+    </section>
+    <section id="vehiclePanel" class="bottom-sheet hidden">
+      <div class="panel-head"><div><small>CHOOSE YOUR RIDE</small><h2>Travel Kerala</h2></div><button class="close-btn" data-close>×</button></div>
+      <div class="vehicle-grid">
+        <button data-vehicle="car">🚗<b>Car</b></button><button data-vehicle="bike">🏍️<b>Bike</b></button><button data-vehicle="cycle">🚲<b>Bicycle</b></button><button data-vehicle="walk">🚶<b>Walk</b></button>
+      </div>
+      <p class="panel-copy">While riding, drag to rotate the camera a full 360°. Walking keeps the camera steady behind you.</p>
+    </section>
+    <section id="emotePanel" class="bottom-sheet hidden">
+      <div class="panel-head"><div><small>EXPRESS YOURSELF</small><h2>Emotes</h2></div><button class="close-btn" data-close>×</button></div>
+      <div class="emote-grid"><button data-emote="👋">👋<small>Wave</small></button><button data-emote="💃">💃<small>Dance</small></button><button data-emote="🙏">🙏<small>Namaste</small></button><button data-emote="❤️">❤️<small>Love</small></button><button data-emote="🎉">🎉<small>Celebrate</small></button><button data-emote="😂">😂<small>Laugh</small></button></div>
+    </section>
+    <div id="toast" class="toast"></div>
+    <div id="voiceStatus" class="voice-status hidden">🎙️ Voice is off</div>
+    <div id="mapOverlay" class="map-overlay hidden"><div class="map-card"><div class="panel-head"><div><small>GOD'S OWN COUNTRY</small><h2>Kerala Explorer Map</h2></div><button class="close-btn" data-close>×</button></div><div id="mapDistricts" class="district-grid"></div></div></div>
+  </section>
+  <script src="/app.js"></script>
+</body>
+</html>
