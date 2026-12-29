@@ -354,7 +354,7 @@ $('enter').onclick = () => {
     skin: $('skin').value, style: +$('style').value, x: Math.random() * 6 - 3, y: 0, z: Math.random() * 4 + 2 };
   me = makePlayer({ ...profile, e: 0, r: Math.PI });
   $('login').hidden = true; $('hud').hidden = false;
-  if (socket.connected) socket.emit('join', profile);
+  ifsocket.emit('join', profile);
   refresh();
 };
 
