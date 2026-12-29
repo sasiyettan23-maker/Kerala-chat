@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Green Kerala</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Chettan+2:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="login" class="glass">
+  <h1>Green Kerala</h1>
+  <input id="name" maxlength="16" placeholder="Your nickname">
+  <select id="district"></select>
+  <label>Shirt <input id="shirt" type="color" value="#c0392b"></label>
+  <label>Skin <select id="skin"><option value="#f1c7a3">Light</option><option value="#c68a5e" selected>Medium</option><option value="#8d5a3b">Deep</option></select></label>
+  <label>Wear <select id="style"><option value="0">Kasavu mundu</option><option value="1">Blue lungi</option><option value="2">Jeans</option><option value="3">Black pants</option></select></label>
+  <button id="enter">Enter village</button>
+</div>
+<div id="hud" hidden>
+  <button id="listBtn" class="glass">👥 <span id="count">1</span></button>
+  <button id="mic" class="glass">🎙️ Voice off</button>
+  <div id="list" class="glass" hidden></div>
+  <div id="chat" class="glass">
+    <div class="row"><button id="fold">💬</button><button id="mode">Global chat</button></div>
+    <div id="body">
+      <div id="log"></div>
+      <div id="emojis" class="row"></div>
+      <div class="row"><input id="text" maxlength="200" placeholder="Type here / ഇവിടെ എഴുതൂ"><button id="send">Send</button></div>
+    </div>
+  </div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="actions">
+    <button data-e="1">👋</button><button data-e="2">💃</button><button data-e="3">🪑</button><button data-e="4">🙏</button><button id="jump">⤴️</button>
+  </div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script type="module" src="client.js"></script>
+</body>
+</html>
