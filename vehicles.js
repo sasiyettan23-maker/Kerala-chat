@@ -152,23 +152,55 @@ animateAvatar = (g, t, moving, dt) => {
   lastPos = p.clone();
 };
 
-// Full view of Kerala from the sky, and a wider view while flying
+// Full view of Kerala from the sky, and smooth rotating follow camera while driving
 const marker = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 12), new THREE.MeshBasicMaterial({ color: '#ff2d2d' }));
 marker.visible = false; scene.add(marker);
 const names = DISTRICTS.map((d, i) => {
   const s = label(d.ml, 13); s.position.set(i % 2 ? 40 : -40, 20, (i - 7) * 64); s.visible = false; scene.add(s); return s;
 });
+
 const draw = renderer.render.bind(renderer);
+const smoothCam = new THREE.Vector3();
+const smoothLook = new THREE.Vector3();
+
 renderer.render = (s, c) => {
   const flying = avatar && alt > 3;
-  c.far = topView ? 1500 : flying ? 500 : 300; c.updateProjectionMatrix();
-  scene.fog.near = topView ? 1400 : flying ? 150 : 50; scene.fog.far = topView ? 1500 : flying ? 450 : 130;
+  const riding = avatar && !!me?.ride;
+
+  c.far = topView ? 1500 : flying ? 500 : 300;
+  c.updateProjectionMatrix();
+  scene.fog.near = topView ? 1400 : flying ? 150 : 50;
+  scene.fog.far = topView ? 1500 : flying ? 450 : 130;
   c.up.set(0, topView ? 0 : 1, topView ? -1 : 0);
-  marker.visible = topView; names.forEach(n => n.visible = topView);
+
+  marker.visible = topView;
+  names.forEach(n => n.visible = topView);
+
   if (topView) {
     marker.position.set(avatar.position.x, 12, avatar.position.z);
-    c.position.set(0, 850, -32); c.lookAt(0, 0, -32);
+    c.position.set(0, 850, -32);
+    c.lookAt(0, 0, -32);
+  } else if (riding) {
+    const p = avatar.position;
+    const angle = avatar.rotation.y;
+    const dist = me.ride.type === 'heli' ? 14 : 9.5;
+    const height = me.ride.type === 'heli' ? 6.5 : 4.2;
+
+    smoothCam.set(
+      p.x - Math.sin(angle) * dist,
+      p.y + height,
+      p.z - Math.cos(angle) * dist
+    );
+    c.position.lerp(smoothCam, 0.12);
+
+    smoothLook.set(
+      p.x + Math.sin(angle) * 4,
+      p.y + 1.5,
+      p.z + Math.cos(angle) * 4
+    );
+    c.lookAt(smoothLook);
   }
+
   draw(s, c);
 };
 
