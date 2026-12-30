@@ -27,10 +27,7 @@ function start(name) {
   joined = true; join();
   nipplejs.create({ zone: $('joy'), mode: 'static', position: { left: '80px', bottom: '75px' }, size: 110 })
     .on('move', (e, d) => joy = d.vector).on('end', () => joy = { x: 0, y: 0 });
-  // Voice connection (receives others even while your mic is off)
-  peer = new Peer();
-  peer.on('open', id => { me.peer = id; socket.emit('state', { peer: id }); });
-  peer.on('call', call => { call.answer(); hear(call); });
+  startPeer(); // receives others even while your mic is off
 }
 const showMe = () => $('me').textContent = `${me.name} (${me.district})`;
 
@@ -103,14 +100,52 @@ function hear(c) {
     document.body.append(o.audio); o.audio.play().catch(() => {});
   });
 }
-$('mic').onclick = async () => {
-  if (!micStream) {
-    try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch { return alert('Please allow microphone access.'); }
-    Object.values(others).forEach(call);
-  } else micStream.getAudioTracks()[0].enabled = !micStream.getAudioTracks()[0].enabled;
-  $('mic').textContent = micStream.getAudioTracks()[0].enabled ? '🎙️ Mic on' : '🔇 Mic off';
+async function getMic() {
+  const on = micStream ? micStream.getAudioTracks()[0].enabled : true;
+  try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { micStream = null; showMic(); return alert('Please allow microphone access.'); }
+  const track = micStream.getAudioTracks()[0];
+  track.enabled = on;
+  track.onended = showMic; // the phone took the mic away
+  showMic(); callAll();
+}
+function showMic() {
+  const track = micStream?.getAudioTracks()[0];
+  $('mic').textContent = track?.enabled && track.readyState === 'live' ? '🎙️ Mic on' : '🔇 Mic off';
+}
+$('mic').onclick = () => {
+  const track = micStream?.getAudioTracks()[0];
+  if (!track || track.readyState !== 'live') return getMic();
+  track.enabled = !track.enabled; showMic();
 };
+
+// ----- Voice recovery -----
+const callAll = () => Object.values(others).forEach(call);
+function startPeer() {
+  peer = new Peer();
+  peer.on('open', id => { me.peer = id; socket.emit('state', { peer: id }); callAll(); });
+  peer.on('call', c => { c.answer(); hear(c); });
+  peer.on('error', e => console.log('Voice error:', e.type));
+}
+function checkVoice() {
+  if (!peer) return;
+  if (peer.destroyed) return startPeer();
+  if (peer.disconnected) return peer.reconnect();
+  for (const o of Object.values(others)) {
+    const state = o.call?.peerConnection?.connectionState;
+    if (!o.call || !o.call.peerConnection || state === 'failed' || state === 'closed') call(o);
+  }
+}
+setInterval(checkVoice, 5000);
+// Phones block sound until you touch the screen
+const playAll = () => document.querySelectorAll('audio').forEach(a => a.play().catch(() => {}));
+addEventListener('pointerdown', playAll, true);
+// Coming back after locking the phone or switching apps
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !peer) return;
+  checkVoice(); playAll();
+  if (micStream) getMic();
+});
 
 // ----- Ambient bird chirps -----
 let birds;
