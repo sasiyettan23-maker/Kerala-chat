@@ -45,13 +45,25 @@ const BUILD = {
     for (const x of [-.82, .82]) for (const z of [-1.25, 1.3]) wheel(.34, .12, x, z, g, w);
     lights(.55, .85, 2.02, -2, g);
   },
-  auto(g, c, w) {
-    curvy([[-1.2, .45], [1, .45], [1.45, 1, 1.5, .5], [.95, 1.5, 1.3, 1.4], [-1.2, 1], [-1.2, .45]], 1.25, c, g);
-    curvy([[-1.3, 1.9], [1, 1.9], [-.2, 2.3, .8, 2.35], [-1.3, 1.9, -1.3, 2.3]], 1.25, paint('#f2b705'), g);
-    for (const x of [-.65, .65]) for (const z of [-1.2, .8]) tube([x, 1, z], [x, 2, z], .05, c, g);
-    part(new THREE.BoxGeometry(1.15, .55, .05), paint('#7fb4d8'), 0, 1.72, .95, g);
-    wheel(.26, .1, 0, 1.3, g, w); for (const x of [-.72, .72]) wheel(.28, .1, x, -.85, g, w);
-    lights(.4, 1, 1.45, -1.33, g);
+  auto(g, c, w) {                             // Kerala style three wheeler
+    const black = paint('#141416'), yellow = paint('#f5b800');
+    curvy([[-1.25, .4], [.55, .4], [.75, 1.05, .8, .5], [-.55, 1.05], [-.7, 1.3], [-1.25, 1.2, -1.2, 1.35], [-1.25, .4, -1.4, .8]], 1.3, black, g);
+    curvy([[.75, .55], [1.3, .7, 1.2, .45], [1.05, 1.35, 1.35, 1.05], [.75, 1.4], [.75, .55]], .7, black, g);
+    curvy([[-1.3, 1.95], [.95, 1.95], [.55, 2.25, 1, 2.2], [-.9, 2.3], [-1.3, 1.95, -1.35, 2.28]], 1.3, yellow, g);
+    for (const x of [-.69, .69]) {
+      curvy([[-1.2, .95], [.55, .95], [.55, 1.08], [-1.2, 1.08]], .02, yellow, g).position.x = x;
+      tube([x * .6, 1.2, 1.02], [x * .85, 2, .9], .045, black, g);
+      for (const z of [-.45, -1.22]) tube([x, 1.05, z], [x, 2, z], .045, black, g);
+    }
+    const glass = paint('#8fc3e0'); glass.transparent = true; glass.opacity = .55;
+    part(new THREE.BoxGeometry(1.05, .65, .04), glass, 0, 1.64, .97, g).rotation.x = -.12;
+    part(new THREE.BoxGeometry(1.2, .75, .08), black, 0, 1.55, -1.28, g);
+    curvy([[-1.05, 1.12], [-.6, 1.12], [-.6, 1.25], [-1.05, 1.25]], 1, '#5a1f1f', g);
+    tube([-.35, 1.3, .65], [.35, 1.3, .65], .035, '#222', g);
+    oval(.15, .15, .08, '#fff6c2', 0, 1.08, 1.43, g);
+    oval(.2, .1, .42, black, 0, .68, 1.32, g);
+    wheel(.24, .1, 0, 1.32, g, w); for (const x of [-.74, .74]) wheel(.26, .11, x, -.8, g, w);
+    lights(.48, .8, .62, -1.42, g);
   },
   scooter(g, c, w) {
     curvy([[-.9, .5], [-.05, .5], [-.15, .85, .1, .8], [-.8, .9], [-.9, .5, -1.15, .8]], .36, c, g);
@@ -166,27 +178,6 @@ function button(text, parent, onclick) {
   if (onclick) b.onclick = onclick;
   parent.append(b); return b;
 }
-const sheet = document.createElement('div'); sheet.className = 'glass sheet'; sheet.hidden = true; $('hud').append(sheet);
-let color = '#b3001b';
-function choose(type) {
-  if (alt > 1) return alert('ആദ്യം helicopter താഴെ ഇറക്കൂ (▼)');
-  me.ride = type ? { type, color } : null; lift = 0; sheet.hidden = true;
-  socket.emit('ride', me.ride);
-}
-function openSheet() {
-  sheet.replaceChildren(); sheet.hidden = false;
-  const row = () => { const r = document.createElement('div'); r.className = 'row'; sheet.append(r); return r; };
-  const colors = row();
-  for (const c of ['#b3001b', '#0b4fb3', '#0f7a4d', '#c7ccd1', '#1c1c22', '#d98a00', '#6a1b9a']) {
-    const b = button('', colors, () => { color = c; openSheet(); });
-    b.className = 'swatch' + (c === color ? ' on' : ''); b.style.background = c;
-  }
-  const list = row();
-  [['car', '🚗 കാർ'], ['auto', '🛺 ഓട്ടോ'], ['scooter', '🛵 സ്കൂട്ടർ'], ['bike', '🏍️ ബൈക്ക്'], ['cycle', '🚲 സൈക്കിൾ'], ['heli', '🚁 Helicopter'], ['', '🚶 ഇറങ്ങുക']]
-    .forEach(([type, text]) => button(text, list, () => choose(type)));
-  button('Close', sheet, () => sheet.hidden = true);
-}
-button('🚗 വാഹനം', $('actions'), openSheet);
 button('🗺️ കേരളം', $('actions'), () => topView = !topView);
 for (const [text, way] of [['▲ മുകളിലേക്ക്', 1], ['▼ താഴേക്ക്', -1]]) {
   const b = button(text, $('actions'));
@@ -195,3 +186,70 @@ for (const [text, way] of [['▲ മുകളിലേക്ക്', 1], ['▼ �
   b.onpointerup = b.onpointerleave = b.onpointercancel = () => lift = 0;
   setInterval(() => b.hidden = me?.ride?.type !== 'heli', 300);
 }
+// ---------- Parked vehicles: walk up, ride, leave; they return home ----------
+const NAMES = { car: 'കാർ', auto: 'ഓട്ടോ', scooter: 'സ്കൂട്ടർ', bike: 'ബൈക്ക്', cycle: 'സൈക്കിൾ', heli: 'Helicopter' };
+const PAINTS = ['#b3001b', '#0b4fb3', '#0f7a4d', '#c7ccd1', '#1c1c22', '#d98a00', '#6a1b9a'];
+const KINDS = ['scooter', 'auto', 'car', 'bike', 'cycle'];
+const spots = [];
+function addSpot(type, x, z, r) {
+  spots.push({ type, color: PAINTS[spots.length % PAINTS.length], home: { x, z, r }, at: { x, z, r }, model: null });
+}
+DISTRICTS.forEach((d, i) => {
+  const mid = (i - 7) * 64;
+  [-10, 10, 30].forEach((dz, k) => {
+    const z = mid + dz;
+    addSpot(KINDS[(i * 3 + k) % 5], roadX(z) + (k === 1 ? -6.8 : 6.8), z, Math.atan(roadX(z + .5) - roadX(z - .5)));
+  });
+  if ([1, 4, 7, 13].includes(i)) {            // helipads
+    const z = mid - 26, x = roadX(z) - 15;
+    part(new THREE.CylinderGeometry(4.5, 4.5, .06, 32), '#d9d9d9', x, .05, z, scene);
+    part(new THREE.TorusGeometry(3.6, .14, 6, 40), '#f2b705', x, .1, z, scene).rotation.x = Math.PI / 2;
+    addSpot('heli', x, z, 0);
+  }
+});
+
+function floating(text, style, onclick) {
+  const b = button(text, $('hud'), onclick);
+  b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:3;' + style;
+  b.hidden = true; return b;
+}
+let near = null;
+const sync = () => socket.emit('ride', { ride: me.ride, drop: me.drop });
+const goBtn = floating('', 'bottom:245px;background:#fdf6e3;color:#12372a;font-weight:bold', () => {
+  if (!near) return;
+  const i = spots.indexOf(near);
+  avatar.position.set(near.at.x, 0, near.at.z); avatar.rotation.y = near.at.r;
+  me.ride = { type: near.type, color: near.color, spot: i }; me.drop = null;
+  lift = 0; goBtn.hidden = true; sync();
+});
+const offBtn = floating('🚶 ഇറങ്ങുക', 'bottom:190px', () => {
+  if (alt > 1) return alert('ആദ്യം helicopter താഴെ ഇറക്കൂ (▼)');
+  const p = avatar.position;
+  me.drop = { spot: me.ride.spot, x: p.x, z: p.z, r: avatar.rotation.y };
+  me.ride = null; lift = 0;
+  p.x += p.x > 80 ? -3 : 3; offBtn.hidden = true; sync();
+});
+
+setInterval(() => {
+  if (!avatar) return;
+  const p = avatar.position, far = a => Math.hypot(a.x - p.x, a.z - p.z);
+  if (me.drop && far(me.drop) > 25) { me.drop = null; sync(); } // you left: it goes home
+  const everyone = [me, ...Object.values(others).map(o => o.p)];
+  near = null;
+  spots.forEach((s, i) => {
+    const used = everyone.some(q => q.ride?.spot === i);
+    s.at = everyone.find(q => q.drop?.spot === i)?.drop || s.home;
+    const show = !used && (topView ? false : far(s.at) < 110);
+    if (show && !s.model) {
+      s.model = new THREE.Group(); scene.add(s.model);
+      BUILD[s.type](s.model, paint(s.color), [], {});
+    }
+    if (s.model) {
+      s.model.visible = show; s.model.position.set(s.at.x, 0, s.at.z); s.model.rotation.y = s.at.r;
+    }
+    if (show && far(s.at) < (s.type === 'heli' ? 6 : 4.5) && (!near || far(s.at) < far(near.at))) near = s;
+  });
+  goBtn.hidden = !near || !!me.ride;
+  if (near) goBtn.textContent = `${NAMES[near.type]} ഓടിക്കണോ? പോകാം ▶`;
+  offBtn.hidden = !me.ride;
+}, 200);
