@@ -12,14 +12,16 @@
   <button id="guest">Play as Guest</button>
 </div></div>
 <div id="hud" hidden>
-  <header class="glass"><img id="pic" hidden alt=""><span id="me"></span><span id="count">1 online</span><button id="sound">Sounds off</button><button id="mapBtn">Districts</button></header>
+  <header class="glass"><img id="pic" hidden alt=""><span id="me"></span><span id="count">1 online</span><button id="profileBtn">👤</button><button id="sound">Sounds off</button></header>
+  <div id="profile" class="glass sheet" hidden><b id="pname"></b><button id="styleBtn">Change Style</button><button data-close>Close</button></div>
+  <div id="wardrobe" class="glass sheet" hidden><div id="options"></div><button data-close>Done</button></div>
   <div id="joy"></div>
   <div id="chat"><div id="panel" class="glass" hidden>
       <div id="log"></div><div id="emojis"></div>
       <input id="msg" maxlength="120" placeholder="Type and press Enter"></div>
     <button id="chatBtn" class="glass">💬 Chat</button></div>
-  <div id="actions"><button id="mic" class="glass">🔇 Mic off</button><button id="waveBtn" class="glass">👋 Wave</button></div>
-  <div id="modal" hidden><div class="glass card"><h2>Kerala districts</h2><div id="list"></div><button id="close">Close</button></div></div>
+  <div id="actions"><button id="mapBtn" class="glass">🧭 സ്ഥലങ്ങൾ</button><button id="mic" class="glass">🔇 Mic off</button><button id="waveBtn" class="glass">👋 Wave</button></div>
+  <div id="modal" hidden><div class="glass card"><h2 id="mapTitle">ജില്ലകൾ</h2><div id="list"></div><button id="close">Close</button></div></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/nipplejs@0.10.1/dist/nipplejs.min.js"></script>
@@ -29,4 +31,5 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="world.js"></script>
 <script src="game.js"></script>
+<script src="wardrobe.js"></script>
 </body></html>

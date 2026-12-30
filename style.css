@@ -20,3 +20,8 @@ header #me{flex:1} header img{width:28px;border-radius:50%} header button{font-s
 #chatBtn{padding:12px}
 #actions{position:fixed;right:8px;bottom:12px;display:grid;gap:8px}
 #list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sheet{position:fixed;left:8px;right:8px;bottom:8px;max-width:420px;margin:auto;max-height:45vh;overflow:auto;padding:12px;display:grid;gap:8px;z-index:4;background:rgba(12,60,48,.92)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.row b{width:100%;font-size:13px}
+.swatch{width:34px;height:34px;border-radius:50%;border:2px solid #fff5}
+.row .on{outline:3px solid #ffd27a}

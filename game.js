@@ -165,17 +165,26 @@ $('sound').onclick = () => {
   $('sound').textContent = birds ? 'Sounds on' : 'Sounds off';
 };
 
-// ----- Teleport map -----
-DISTRICTS.forEach(d => {
-  const b = document.createElement('button'); b.textContent = d.name;
-  b.onclick = () => {
-    avatar.position.set(d.x, 0, d.z); vy = 0; me.district = d.name;
-    setName(avatar, me); showMe(); $('modal').hidden = true;
-    socket.emit('state', { x: d.x, y: 0, z: d.z, district: d.name });
-  };
-  $('list').append(b);
-});
-$('mapBtn').onclick = () => $('modal').hidden = false;
+// ----- Compass: districts, then places -----
+function listButton(text, action) {
+  const btn = document.createElement('button'); btn.textContent = text; btn.onclick = action;
+  $('list').append(btn);
+}
+function showDistricts() {
+  $('mapTitle').textContent = 'ജില്ലകൾ'; $('list').replaceChildren();
+  DISTRICTS.forEach(d => listButton(d.ml, () => showPlaces(d)));
+}
+function showPlaces(d) {
+  $('mapTitle').textContent = d.ml; $('list').replaceChildren();
+  d.places.forEach(p => listButton(p.ml, () => teleport(d, p)));
+  listButton('⬅ തിരികെ', showDistricts);
+}
+function teleport(d, p) {
+  avatar.position.set(p.x, 0, p.z); vy = 0; yaw = 0; me.district = d.name;
+  setName(avatar, me); showMe(); $('modal').hidden = true;
+  socket.emit('state', { x: p.x, y: 0, z: p.z, district: d.name });
+}
+$('mapBtn').onclick = () => { showDistricts(); $('modal').hidden = false; };
 $('close').onclick = () => $('modal').hidden = true;
 
 // ----- Controls -----
@@ -218,12 +227,8 @@ let sent = 0, last = '';
       if (len > 1) { x /= len; f /= len; }
       const dx = (x * Math.cos(yaw) - f * Math.sin(yaw)) * 7 * dt;
       const dz = (-x * Math.sin(yaw) - f * Math.cos(yaw)) * 7 * dt;
-      const onDock = Math.abs(pos.z) < 1.5;
-      const nx = Math.min(46, Math.max(onDock ? -39 : -31, pos.x + dx));
-      let nz = Math.min(145, Math.max(-145, pos.z + dz));
-      if (pos.x < -31) nz = Math.min(1.4, Math.max(-1.4, nz)); // stay on the dock
-      // Cross the canal on the bridge (or jump it)
-      if (Math.abs(nz - 20) > 2.5 || Math.abs(nx - 4) < 3 || pos.y > 0.5) { pos.x = nx; pos.z = nz; }
+      pos.x = Math.min(88, Math.max(-88, pos.x + dx));
+      pos.z = Math.min(425, Math.max(-490, pos.z + dz));
       avatar.rotation.y = Math.atan2(dx, dz);
     }
     vy -= 20 * dt; pos.y = Math.max(0, pos.y + vy * dt); if (!pos.y) vy = 0;
