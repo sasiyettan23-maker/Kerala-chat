@@ -9,7 +9,6 @@ function part(geo, material, x, y, z, parent) {
   const m = new THREE.Mesh(geo, typeof material === 'string' ? mat(material) : material);
   m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
 }
-// A smooth side outline, given width and rounded edges. Points: [z, y] or [z, y, curveZ, curveY]
 function curvy(points, width, material, parent) {
   const s = new THREE.Shape(); s.moveTo(points[0][0], points[0][1]);
   for (const [a, b, c, d] of points.slice(1)) c === undefined ? s.lineTo(a, b) : s.quadraticCurveTo(c, d, a, b);
@@ -45,7 +44,7 @@ const BUILD = {
     for (const x of [-.82, .82]) for (const z of [-1.25, 1.3]) wheel(.34, .12, x, z, g, w);
     lights(.55, .85, 2.02, -2, g);
   },
-  auto(g, c, w) {                             // Kerala style three wheeler
+  auto(g, c, w) {
     const black = paint('#141416'), yellow = paint('#f5b800');
     curvy([[-1.25, .4], [.55, .4], [.75, 1.05, .8, .5], [-.55, 1.05], [-.7, 1.3], [-1.25, 1.2, -1.2, 1.35], [-1.25, .4, -1.4, .8]], 1.3, black, g);
     curvy([[.75, .55], [1.3, .7, 1.2, .45], [1.05, 1.35, 1.35, 1.05], [.75, 1.4], [.75, .55]], .7, black, g);
@@ -107,7 +106,7 @@ const BUILD = {
   }
 };
 const SPEED = { cycle: 1.6, scooter: 2.2, auto: 2, bike: 2.8, car: 3, heli: 4 };
-const RIDER = ['cycle', 'scooter', 'bike']; // character stays visible on these
+const RIDER = ['cycle', 'scooter', 'bike'];
 let alt = 0, lift = 0, lastPos, topView = false;
 
 function setRide(g, ride) {
@@ -134,14 +133,14 @@ animateAvatar = (g, t, moving, dt) => {
   if (u.rotor) { u.rotor.rotation.y += dt * 25; u.tail.rotation.x += dt * 30; }
   u.tag.position.y = u.type === 'heli' ? 3.8 : 3;
   u.body.visible = RIDER.includes(u.type);
-  if (u.body.visible) {                       // sitting pose
+  if (u.body.visible) {
     u.body.position.set(0, u.type === 'cycle' ? 0.42 : 0.38, -0.3); u.body.rotation.x = 0.15;
     const pedal = u.type === 'cycle' && moving ? Math.sin(t * 9) * 0.45 : 0;
     u.legL.rotation.x = -1.1 + pedal; u.legR.rotation.x = -1.1 - pedal;
     u.left.rotation.x = u.right.rotation.x = -1.15;
   }
   if (!mine) return;
-  const p = avatar.position;                  // go faster than walking
+  const p = avatar.position;
   if (lastPos && Math.hypot(p.x - lastPos.x, p.z - lastPos.z) < 1) {
     const k = SPEED[u.type] - 1;
     p.x = Math.min(88, Math.max(-88, p.x + (p.x - lastPos.x) * k));
@@ -152,7 +151,7 @@ animateAvatar = (g, t, moving, dt) => {
   lastPos = p.clone();
 };
 
-// Full view of Kerala from the sky, and smooth rotating follow camera while driving
+// Full view of Kerala from the sky, and locked smooth follow camera while driving
 const marker = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 12), new THREE.MeshBasicMaterial({ color: '#ff2d2d' }));
 marker.visible = false; scene.add(marker);
 const names = DISTRICTS.map((d, i) => {
@@ -161,7 +160,6 @@ const names = DISTRICTS.map((d, i) => {
 
 const draw = renderer.render.bind(renderer);
 const smoothCam = new THREE.Vector3();
-const smoothLook = new THREE.Vector3();
 
 renderer.render = (s, c) => {
   const flying = avatar && alt > 3;
@@ -183,22 +181,18 @@ renderer.render = (s, c) => {
   } else if (riding) {
     const p = avatar.position;
     const angle = avatar.rotation.y;
-    const dist = me.ride.type === 'heli' ? 14 : 9.5;
-    const height = me.ride.type === 'heli' ? 6.5 : 4.2;
+    const dist = me.ride.type === 'heli' ? 14 : 9;
+    const height = me.ride.type === 'heli' ? 6.5 : 4;
 
     smoothCam.set(
       p.x - Math.sin(angle) * dist,
       p.y + height,
       p.z - Math.cos(angle) * dist
     );
-    c.position.lerp(smoothCam, 0.12);
-
-    smoothLook.set(
-      p.x + Math.sin(angle) * 4,
-      p.y + 1.5,
-      p.z + Math.cos(angle) * 4
-    );
-    c.lookAt(smoothLook);
+    // Higher lerp (0.28) keeps the vehicle tightly centered in the frame while turning
+    c.position.lerp(smoothCam, 0.28);
+    // Always look directly at the vehicle (slightly above ground) so it never leaves the frame
+    c.lookAt(p.x, p.y + 1.5, p.z);
   }
 
   draw(s, c);
@@ -218,7 +212,8 @@ for (const [text, way] of [['▲ മുകളിലേക്ക്', 1], ['▼ �
   b.onpointerup = b.onpointerleave = b.onpointercancel = () => lift = 0;
   setInterval(() => b.hidden = me?.ride?.type !== 'heli', 300);
 }
-// ---------- Parked vehicles: walk up, ride, leave; they return home ----------
+
+// Parked vehicles
 const NAMES = { car: 'കാർ', auto: 'ഓട്ടോ', scooter: 'സ്കൂട്ടർ', bike: 'ബൈക്ക്', cycle: 'സൈക്കിൾ', heli: 'Helicopter' };
 const PAINTS = ['#b3001b', '#0b4fb3', '#0f7a4d', '#c7ccd1', '#1c1c22', '#d98a00', '#6a1b9a'];
 const KINDS = ['scooter', 'auto', 'car', 'bike', 'cycle'];
@@ -232,7 +227,7 @@ DISTRICTS.forEach((d, i) => {
     const z = mid + dz;
     addSpot(KINDS[(i * 3 + k) % 5], roadX(z) + (k === 1 ? -6.8 : 6.8), z, Math.atan(roadX(z + .5) - roadX(z - .5)));
   });
-  if ([1, 4, 7, 13].includes(i)) {            // helipads
+  if ([1, 4, 7, 13].includes(i)) {
     const z = mid - 26, x = roadX(z) - 15;
     part(new THREE.CylinderGeometry(4.5, 4.5, .06, 32), '#d9d9d9', x, .05, z, scene);
     part(new THREE.TorusGeometry(3.6, .14, 6, 40), '#f2b705', x, .1, z, scene).rotation.x = Math.PI / 2;
@@ -265,7 +260,7 @@ const offBtn = floating('🚶 ഇറങ്ങുക', 'bottom:190px', () => {
 setInterval(() => {
   if (!avatar) return;
   const p = avatar.position, far = a => Math.hypot(a.x - p.x, a.z - p.z);
-  if (me.drop && far(me.drop) > 25) { me.drop = null; sync(); } // you left: it goes home
+  if (me.drop && far(me.drop) > 25) { me.drop = null; sync(); }
   const everyone = [me, ...Object.values(others).map(o => o.p)];
   near = null;
   spots.forEach((s, i) => {
