@@ -20,13 +20,15 @@ function cleanLook(l) {
   return out;
 }
 
-const cleanRide = r => r && typeof r === 'object' ? { type: str(r.type, 8), color: str(r.color, 7) } : null;
+const cleanRide = r => r && typeof r === 'object' ? { type: str(r.type, 8), color: str(r.color, 7), spot: num(r.spot) } : null;
+
+const cleanDrop = d => d && typeof d === 'object' ? { spot: num(d.spot), x: num(d.x), z: num(d.z), r: num(d.r) } : null;
 
 io.on('connection', socket => {
   socket.on('join', d => {
     const p = players[socket.id] = { id: socket.id, name: str(d?.name, 20) || 'Guest',
       color: str(d?.color, 7), style: str(d?.style, 10), district: str(d?.district, 30),
-      look: cleanLook(d?.look), ride: cleanRide(d?.ride), x: 0, y: 0, z: 6, r: 0, peer: null };
+      look: cleanLook(d?.look), ride: cleanRide(d?.ride), drop: cleanDrop(d?.drop), x: 0, y: 0, z: 6, r: 0, peer: null };
     socket.emit('players', Object.values(players));
     socket.broadcast.emit('joined', p);
     io.emit('count', Object.keys(players).length);
@@ -50,7 +52,8 @@ io.on('connection', socket => {
   socket.on('ride', r => {
     const p = players[socket.id];
     if (!p) return;
-    p.ride = cleanRide(r);
+    p.ride = cleanRide(r?.ride);
+    p.drop = cleanDrop(r?.drop);
     socket.broadcast.emit('state', p);
   });
   socket.on('wave', () => socket.broadcast.emit('wave', socket.id));
