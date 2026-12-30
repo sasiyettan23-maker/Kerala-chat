@@ -4,7 +4,6 @@ const firebaseConfig = { apiKey: "PASTE_HERE", authDomain: "PASTE_HERE", project
 const $ = id => document.getElementById(id);
 const socket = io();
 const others = {};
-const myFriends = new Map(); // ഫ്രണ്ട് ലിസ്റ്റ് സൂക്ഷിക്കാൻ
 let me, avatar, peer, micStream, joined = false;
 let yaw = 0, pitch = 0.45, vy = 0, joy = { x: 0, y: 0 };
 const keys = {};
@@ -39,7 +38,6 @@ function join() {
 }
 socket.on('connect', () => {
   Object.keys(others).forEach(remove);
-  myFriends.clear();
   if (joined) join();
 });
 function add(p) {
@@ -51,7 +49,6 @@ function remove(id) {
   const o = others[id];
   if (!o) return;
   scene.remove(o.a); o.call?.close(); o.incoming?.close(); o.audio?.remove(); delete others[id];
-  myFriends.delete(id);
 }
 socket.on('players', list => list.forEach(add));
 socket.on('joined', add);
@@ -66,105 +63,6 @@ socket.on('state', p => {
   if (newPeer) call(o);
 });
 socket.on('wave', id => { if (others[id]) others[id].a.userData.wave = 2; });
-
-// ----- ഫ്രണ്ട് ലിസ്റ്റ് (Friends List UI & Logic) -----
-$('count').style.cursor = 'pointer';
-$('count').onclick = () => showFriendsModal();
-
-function showFriendsModal() {
-  $('mapTitle').textContent = 'ഓൺലൈൻ & ഫ്രണ്ട്സ്';
-  const list = $('list');
-  list.replaceChildren();
-
-  // 1. ഫ്രണ്ട്സ് വിഭാഗം
-  if (myFriends.size > 0) {
-    const h = document.createElement('div');
-    h.textContent = '⭐ എന്റെ ഫ്രണ്ട്സ്';
-    h.style.cssText = 'font-weight:bold; margin:8px 0 4px; color:#2e7d32;';
-    list.append(h);
-    myFriends.forEach((f, id) => {
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; background:#f0f8f0; padding:6px 8px; border-radius:8px;';
-      const info = document.createElement('span');
-      info.textContent = `${f.name} (${f.district || ''})`;
-      const btns = document.createElement('div');
-      btns.style.cssText = 'display:flex; gap:4px;';
-      
-      const goBtn = document.createElement('button');
-      goBtn.textContent = 'Go';
-      goBtn.style.cssText = 'padding:4px 8px; margin:0; font-size:12px;';
-      goBtn.onclick = () => {
-        const o = others[id];
-        if (o) {
-          avatar.position.set(o.p.x + 1.5, o.p.y, o.p.z + 1.5);
-          vy = 0; me.district = o.p.district;
-          setName(avatar, me); showMe(); $('modal').hidden = true;
-          socket.emit('state', { x: avatar.position.x, y: 0, z: avatar.position.z, district: me.district });
-        }
-      };
-
-      const rmBtn = document.createElement('button');
-      rmBtn.textContent = '✕';
-      rmBtn.style.cssText = 'padding:4px 8px; margin:0; font-size:12px; background:#c62828;';
-      rmBtn.onclick = () => { socket.emit('friend_remove', id); };
-
-      btns.append(goBtn, rmBtn);
-      row.append(info, btns);
-      list.append(row);
-    });
-  }
-
-  // 2. മറ്റുള്ള കളിക്കാർ
-  const otherList = Object.values(others);
-  const h2 = document.createElement('div');
-  h2.textContent = `👥 ഓൺലൈനിലുള്ളവർ (${otherList.length})`;
-  h2.style.cssText = 'font-weight:bold; margin:10px 0 4px;';
-  list.append(h2);
-
-  if (otherList.length === 0) {
-    const empty = document.createElement('div');
-    empty.textContent = 'വേറെ ആരും ഓൺലൈനിലില്ല.';
-    empty.style.cssText = 'opacity:0.7; font-size:14px;';
-    list.append(empty);
-  } else {
-    otherList.forEach(({ p }) => {
-      if (myFriends.has(p.id)) return;
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; background:#fff; padding:6px 8px; border-radius:8px;';
-      const info = document.createElement('span');
-      info.textContent = `${p.name} (${p.district || ''})`;
-      const addBtn = document.createElement('button');
-      addBtn.textContent = '+ Add';
-      addBtn.style.cssText = 'padding:4px 10px; margin:0; font-size:12px;';
-      addBtn.onclick = () => {
-        socket.emit('friend_request', p.id);
-        addBtn.textContent = 'Sent';
-        addBtn.disabled = true;
-      };
-      row.append(info, addBtn);
-      list.append(row);
-    });
-  }
-
-  $('modal').hidden = false;
-}
-
-socket.on('friend_request', ({ fromId, fromName }) => {
-  if (confirm(`${fromName} നിങ്ങൾക്ക് ഫ്രണ്ട് റിക്വസ്റ്റ് അയച്ചിട്ടുണ്ട്. സ്വീകരിക്കണോ?`)) {
-    socket.emit('friend_accept', fromId);
-  }
-});
-
-socket.on('friend_added', f => {
-  myFriends.set(f.id, f);
-  alert(`${f.name} ഇപ്പോൾ നിങ്ങളുടെ ഫ്രണ്ടാണ്!`);
-  if (!$('modal').hidden && $('mapTitle').textContent === 'ഓൺലൈൻ & ഫ്രണ്ട്സ്') showFriendsModal();
-});
-
-socket.on('friend_removed', id => {
-  myFriends.delete(id);
-  if (!$('modal').hidden && $('mapTitle').textContent === 'ഓൺലൈൻ & ഫ്രണ്ട്സ്') showFriendsModal();
-});
 
 // ----- Chat and emoji -----
 function pop(target, text) {
