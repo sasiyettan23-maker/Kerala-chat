@@ -4,7 +4,7 @@ const server = require('http').createServer(app);
 const io = require('socket.io')(server);
 // Game files sit next to server.js. Only these are sent to players.
 const path = require('path');
-for (const f of ['index.html', 'style.css', 'world.js', 'game.js', 'wardrobe.js'])
+for (const f of ['index.html', 'style.css', 'world.js', 'game.js', 'wardrobe.js', 'vehicles.js'])
   app.get(f === 'index.html' ? ['/', '/index.html'] : '/' + f, (req, res) => res.sendFile(path.join(__dirname, f)));
 
 const players = {};
@@ -20,11 +20,13 @@ function cleanLook(l) {
   return out;
 }
 
+const cleanRide = r => r && typeof r === 'object' ? { type: str(r.type, 8), color: str(r.color, 7) } : null;
+
 io.on('connection', socket => {
   socket.on('join', d => {
     const p = players[socket.id] = { id: socket.id, name: str(d?.name, 20) || 'Guest',
       color: str(d?.color, 7), style: str(d?.style, 10), district: str(d?.district, 30),
-      look: cleanLook(d?.look), x: 0, y: 0, z: 6, r: 0, peer: null };
+      look: cleanLook(d?.look), ride: cleanRide(d?.ride), x: 0, y: 0, z: 6, r: 0, peer: null };
     socket.emit('players', Object.values(players));
     socket.broadcast.emit('joined', p);
     io.emit('count', Object.keys(players).length);
@@ -44,6 +46,12 @@ io.on('connection', socket => {
     if (!p) return;
     p.look = cleanLook(l);
     socket.broadcast.emit('look', { id: socket.id, look: p.look });
+  });
+  socket.on('ride', r => {
+    const p = players[socket.id];
+    if (!p) return;
+    p.ride = cleanRide(r);
+    socket.broadcast.emit('state', p);
   });
   socket.on('wave', () => socket.broadcast.emit('wave', socket.id));
   socket.on('disconnect', () => {
