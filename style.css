@@ -25,3 +25,7 @@ header #me{flex:1} header img{width:28px;border-radius:50%} header button{font-s
 .row b{width:100%;font-size:13px}
 .swatch{width:34px;height:34px;border-radius:50%;border:2px solid #fff5}
 .row .on{outline:3px solid #ffd27a}
+/* No copy menu when holding a button */
+body,button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input{-webkit-user-select:text;user-select:text}
+#actions button{touch-action:none}
