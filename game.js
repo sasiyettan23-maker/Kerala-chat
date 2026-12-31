@@ -27,8 +27,17 @@ const keys = {};
 $('google').onclick = async () => {
   try {
     const provider = new firebase.auth.GoogleAuthProvider();
-    const result = await firebase.auth().signInWithPopup(provider);
-    const user = result.user;
+    await firebase.auth().signInWithPopup(provider);
+  } catch (e) {
+    alert('Google sign-in failed: ' + e.message);
+  }
+};
+
+// Starts the game after a new login, and also when a saved login is found.
+// Waits for 'load' so that all the other game files are ready.
+window.addEventListener('load', () => {
+  firebase.auth().onAuthStateChanged(user => {
+    if (!user || joined) return;
 
     if (user.photoURL) {
       $('pic').src = user.photoURL;
@@ -36,10 +45,8 @@ $('google').onclick = async () => {
     }
 
     start(user.displayName || 'Friend');
-  } catch (e) {
-    alert('Google sign-in failed: ' + e.message);
-  }
-};
+  });
+});
 
 $('guest').onclick = () => {
   start(
