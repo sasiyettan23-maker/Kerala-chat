@@ -393,3 +393,179 @@ goBtn.style.left = '12px'; goBtn.style.transform = 'none'; goBtn.style.bottom = 
 const x = [...$('hud').children].find(b => b.textContent === '✕' && b.style.position === 'fixed');
 if (x) Object.assign(x.style, { left: '235px', transform: 'none', bottom: '228px', width: '30px', height: '30px', padding: '0', borderRadius: '50%' });
 })();
+
+// ---------- Christmas trees, cribs, stars, crackers ----------
+(() => {
+const lamps = ['#ff3b3b', '#ffe14d', '#3fd0ff', '#6dff6d'].map(c => new THREE.MeshBasicMaterial({ color: c }));
+const gold = new THREE.MeshBasicMaterial({ color: '#ffe566' });
+const dot = new THREE.SphereGeometry(.13, 8, 6);
+const sets = [], crackers = [];
+function add(g, geo, color, x, y, z) {
+  const m = new THREE.Mesh(geo, typeof color === 'string' ? mat(color) : color); m.position.set(x, y, z); g.add(m); return m;
+}
+function star(g, x, y, z, r) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, q = i % 2 ? r * .45 : r; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q); }
+  add(g, new THREE.ExtrudeGeometry(s, { depth: .1, bevelEnabled: false }), gold, x, y, z);
+}
+function group(x, z) { const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); sets.push(g); return g; }
+function tree(x, z) {
+  const g = group(x, z);
+  add(g, new THREE.CylinderGeometry(.25, .3, 1, 8), '#6b4226', 0, .5, 0);
+  [[1.8, 1.7], [1.4, 2.8], [1, 3.8]].forEach(([r, y], n) => {
+    add(g, new THREE.ConeGeometry(r, 1.8, 14), '#1f7a3a', 0, y, 0);
+    for (let i = 0; i < 9 - n * 2; i++) { const a = i / (9 - n * 2) * 6.28 + n; add(g, dot, lamps[(i + n) % 4], Math.sin(a) * r * .72, y - .4, Math.cos(a) * r * .72); }
+  });
+  star(g, 0, 5.1, -.05, .55);
+}
+function crib(x, z) {
+  const g = group(x, z), box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  add(g, box(3.4, .12, 2.2), '#d9b14a', 0, .06, 0); add(g, box(3.2, 1.8, .12), '#8a5a2e', 0, 1, -1);
+  for (const s of [-1.5, 1.5]) add(g, new THREE.CylinderGeometry(.09, .09, 2, 6), '#6b4226', s, 1, .9);
+  for (const s of [-1, 1]) add(g, box(2.1, .18, 2.5), '#b08a3e', s * .9, 2.35, 0).rotation.z = -s * .45;
+  add(g, box(.7, .3, .45), '#a9733f', 0, .3, 0); add(g, dot, '#f1c9a5', 0, .55, 0).scale.setScalar(1.4);
+  for (const [s, c] of [[-.8, '#2b5fb3'], [.8, '#8a3b2b']]) { add(g, new THREE.ConeGeometry(.3, .9, 10), c, s, .55, -.2); add(g, dot, '#f1c9a5', s, 1.1, -.2).scale.setScalar(1.6); }
+  for (let i = 0; i < 7; i++) add(g, dot, lamps[i % 4], (i - 3) * .55, 2.2 + (3 - Math.abs(i - 3)) * .2, 1.2);
+  star(g, 0, 3.3, 0, .5);
+}
+function cracker(x, z) {
+  const g = group(x, z);
+  for (const s of [-.17, .17, 0]) add(g, new THREE.CylinderGeometry(.14, .14, .7, 10), '#d62828', s, .35, s ? 0 : .2);
+  const spark = add(g, dot, gold, 0, 1, 0); spark.visible = false;
+  add(g, new THREE.CylinderGeometry(.02, .02, .3, 5), '#333333', 0, .85, 0);
+  crackers.push({ g, spark, lit: 0, back: 0 });
+}
+DISTRICTS.forEach((d, i) => {
+  const m = (i - 7) * 64, at = (side, dz) => [roadX(m + dz) + side, m + dz];
+  tree(...at(15, 10)); crib(...at(-15, 12)); cracker(...at(11, -8)); cracker(...at(-11, -8));
+});
+
+let ctx;
+const audio = () => { ctx = ctx || new AudioContext(); ctx.resume(); return ctx; };
+addEventListener('pointerdown', audio, { once: true });
+function bang(vol) {
+  const c = audio(), len = c.sampleRate * 1.2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+  const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; g.gain.value = vol;
+  src.connect(g).connect(c.destination); src.start();
+}
+const bits = [];
+function burst(x, y, z, color) {
+  const pos = new Float32Array(240), vel = [];
+  for (let i = 0; i < 80; i++) {
+    pos.set([x, y, z], i * 3);
+    const v = new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(4 + Math.random() * 5); vel.push(v);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(geo, new THREE.PointsMaterial({ color, size: .35, transparent: true }));
+  p.frustumCulled = false; scene.add(p); bits.push({ p, vel, age: 0 });
+}
+function light(n) { const c = crackers[n]; if (c && c.g.visible && !c.lit && !c.back) c.lit = performance.now() + 2000; }
+let close = -1;
+const fire = floating('🧨 തീ കൊടുക്കൂ', 'bottom:275px;background:#e4572e;color:#fff;font-size:13px', () => {
+  if (close < 0) return;
+  audio(); light(close); socket.emit('act', { kind: 'boom', name: String(close) });
+});
+socket.on('act', m => { if (m.kind === 'boom') light(+m.name); });
+
+let last = performance.now();
+(function party() {
+  requestAnimationFrame(party);
+  const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!avatar) return;
+  const p = avatar.position, dist = o => Math.hypot(o.position.x - p.x, o.position.z - p.z);
+  lamps.forEach((m, i) => m.color.setHSL([0, .14, .55, .33][i], 1, Math.sin(now / 250 + i * 1.6) > 0 ? .6 : .22));
+  sets.forEach(g => g.visible = dist(g) < 90);
+  close = -1;
+  crackers.forEach((c, i) => {
+    if (c.back) { c.g.visible = false; if (now > c.back) c.back = 0; return; }
+    if (c.lit) {
+      c.spark.visible = Math.sin(now / 30) > 0;
+      if (now > c.lit) {
+        const { x, z } = c.g.position, far = dist(c.g);
+        c.lit = 0; c.spark.visible = false; c.back = now + 20000;
+        burst(x, 1, z, '#ffb02e'); burst(x, 9, z, ['#ff3b8d', '#3fd0ff', '#6dff6d', '#ffe14d'][i % 4]);
+        if (far < 60) { bang(1 - far / 70); setTimeout(() => bang((1 - far / 70) * .8), 450); }
+      }
+    } else if (dist(c.g) < 3 && !me.ride) close = i;
+  });
+  fire.hidden = close < 0;
+  for (let k = bits.length - 1; k >= 0; k--) {
+    const b = bits[k], a = b.p.geometry.attributes.position; b.age += dt;
+    b.vel.forEach((v, i) => { v.y -= 6 * dt; a.setXYZ(i, a.getX(i) + v.x * dt, a.getY(i) + v.y * dt, a.getZ(i) + v.z * dt); });
+    a.needsUpdate = true; b.p.material.opacity = 1 - b.age / 1.6;
+    if (b.age > 1.6) { scene.remove(b.p); b.p.geometry.dispose(); b.p.material.dispose(); bits.splice(k, 1); }
+  }
+})();
+})();
+
+// ---------- Santa robots ----------
+(() => {
+const box = (g, w, h, d, c, x, y, z) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); g.add(m); return m;
+};
+const eye = new THREE.MeshBasicMaterial({ color: '#4ff3ff' });
+function santa() {
+  const g = new THREE.Group(), legs = [], arms = [];
+  box(g, .9, .9, .6, '#d62828', 0, 1.15, 0); box(g, .94, .14, .64, '#1b1b1b', 0, .9, 0); box(g, .18, .16, .05, '#ffd23f', 0, .9, .34);
+  box(g, .75, .6, .6, '#cfd6dd', 0, 1.95, 0);                                   // metal head
+  for (const x of [-.18, .18]) box(g, .15, .12, .05, '#111111', x, 2.02, .31).material = eye;
+  box(g, .65, .28, .12, '#ffffff', 0, 1.73, .33); box(g, .82, .14, .68, '#ffffff', 0, 2.28, 0);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(.4, .7, 10), mat('#d62828')); hat.position.set(0, 2.68, 0); hat.rotation.z = -.25; g.add(hat);
+  box(g, .18, .18, .18, '#ffffff', .1, 3, 0); box(g, .6, .7, .45, '#8a5a2e', 0, 1.3, -.5); // gift sack
+  for (const s of [-1, 1]) {
+    for (const [list, x, y, len, c] of [[legs, .22, .7, .7, '#8d949c'], [arms, .57, 1.5, .65, '#d62828']]) {
+      const j = new THREE.Group(); j.position.set(s * x, y, 0); g.add(j); list.push(j);
+      box(j, .2, len, .24, c, 0, -len / 2, 0); box(j, .26, .16, .34, '#1b1b1b', 0, -len, .04);
+    }
+  }
+  const hi = label('🎅 Happy Christmas & New Year!', .65); hi.position.y = 3.6; hi.visible = false; g.add(hi);
+  scene.add(g); return { g, legs, arms, hi };
+}
+const santas = DISTRICTS.map((d, i) => {
+  const z = (i - 7) * 64 + 4, s = santa(); s.g.position.set(roadX(z) + 8, 0, z);
+  return Object.assign(s, { z, dir: 1 });
+});
+let last = performance.now();
+(function march() {
+  requestAnimationFrame(march);
+  const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), t = now / 1000; last = now;
+  if (!avatar) return;
+  const p = avatar.position;
+  for (const s of santas) {
+    const q = s.g.position, dist = Math.hypot(q.x - p.x, q.z - p.z);
+    s.g.visible = dist < 75;
+    if (!s.g.visible) continue;
+    const greet = dist < 5;
+    s.hi.visible = greet;
+    if (greet && !s.said && window.speechSynthesis) { // say it aloud once each visit
+      const u = new SpeechSynthesisUtterance('Ho ho ho! Happy Christmas! Happy New Year!');
+      u.lang = 'en-IN'; u.pitch = 0.6; u.rate = 0.9;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    }
+    s.said = greet;
+    if (greet) {                       // stop, face you and wave
+      q.y = 0; s.g.rotation.y = Math.atan2(p.x - q.x, p.z - q.z);
+      s.legs.forEach(l => l.rotation.x = 0); s.arms[0].rotation.set(0, 0, 0);
+      s.arms[1].rotation.set(0, 0, 2.5 + Math.sin(t * 9) * .4);
+      continue;
+    }
+    if ((t + q.z) % 12 < 5 && s.g.visible) {  // every 12 seconds, dance for 5
+      const b = Math.sin(t * 8);
+      s.g.rotation.y += dt * 2.5; s.g.position.y = Math.abs(b) * .3;
+      s.arms[0].rotation.set(0, 0, -2.2 - b * .6); s.arms[1].rotation.set(0, 0, 2.2 - b * .6);
+      s.legs[0].rotation.x = Math.max(0, b) * .7; s.legs[1].rotation.x = Math.max(0, -b) * .7;
+      continue;
+    }
+    q.y = 0; s.arms[0].rotation.z = 0;
+    q.z += s.dir * dt * 1.2;           // patrol beside the road
+    if (Math.abs(q.z - s.z) > 9) { s.dir = q.z > s.z ? -1 : 1; }
+    q.x = roadX(q.z) + 8;
+    s.g.rotation.y = Math.atan2((roadX(q.z + s.dir) - roadX(q.z)), s.dir);
+    const step = Math.round(Math.sin(t * 5) * 3) / 3 * .5; // jerky robot steps
+    s.legs[0].rotation.x = s.arms[1].rotation.x = step;
+    s.legs[1].rotation.x = s.arms[0].rotation.x = -step;
+    s.arms[1].rotation.z = 0;
+  }
+})();
+})();
