@@ -1,21 +1,4 @@
-// =====// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyCp9md4v1SKr96wVIcQYQMLRTu_X6h8wE4",
-  authDomain: "kerala-chat-1a139.firebaseapp.com",
-  databaseURL: "https://kerala-chat-1a139.firebaseio.com",
-  projectId: "kerala-chat-1a139",
-  storageBucket: "kerala-chat-1a139.firebasestorage.app",
-  messagingSenderId: "227869176392",
-  appId: "1:227869176392:web:465bff1538b02b9c781e7d"
-};
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);=====
+// ===== PASTE YOUR FIREBASE CONFIG HERE (needed only for Google login) =====
 const firebaseConfig = { apiKey: "PASTE_HERE", authDomain: "PASTE_HERE", projectId: "PASTE_HERE", appId: "PASTE_HERE" };
 
 const $ = id => document.getElementById(id);
