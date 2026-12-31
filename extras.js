@@ -23,8 +23,8 @@ animateAvatar = (g, t, moving, dt) => {
   let turn = drive.v / radius * steer;
   if (type === 'heli') turn = steer;
   drive.h -= clamp(turn, -1.8, 1.8) * dt;
-  drive.x = clamp(drive.x + Math.sin(drive.h) * drive.v * dt, -88, 88);
-  drive.z = clamp(drive.z + Math.cos(drive.h) * drive.v * dt, -490, 425);
+  drive.x = clamp(drive.x + Math.sin(drive.h) * drive.v * dt, -140, 140);
+  drive.z = clamp(drive.z + Math.cos(drive.h) * drive.v * dt, -505, 440);
   p.x = drive.x; p.z = drive.z; g.rotation.y = drive.h; lastPos = p.clone();
   if (['bike', 'scooter', 'cycle'].includes(type)) g.userData.vehicle.rotation.z = steer * drive.v / max * 0.3;
   const want = drive.h + Math.PI;
@@ -308,8 +308,8 @@ animateAvatar = (g, t, moving, dt) => {
       const dx = p.x - prev.x, dz = p.z - prev.z, len = Math.hypot(dx, dz);
       if (len > 0.001 && len < 1) { // a gentle push walks, a full push runs
         const speed = 2.5 + stickMag * stickMag * 10.5;
-        p.x = Math.min(88, Math.max(-88, prev.x + dx / len * speed * dt));
-        p.z = Math.min(425, Math.max(-490, prev.z + dz / len * speed * dt));
+        p.x = Math.min(140, Math.max(-140, prev.x + dx / len * speed * dt));
+        p.z = Math.min(440, Math.max(-505, prev.z + dz / len * speed * dt));
       }
     }
     prev = { x: p.x, z: p.z };

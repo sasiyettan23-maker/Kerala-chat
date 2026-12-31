@@ -40,14 +40,22 @@ function sign(text, x, y, z) { const s = label(text); s.position.set(x, y, z); s
 
 // ---------- Map: long Kerala strip, sea on the west, winding highway ----------
 const roadX = z => 26 * Math.sin(z / 55) + 9 * Math.sin(z / 23);
-box(180, 1, 940, '#63ab43', 0, -0.5, -32);
+{ // rounded island with slanted edges
+  const s = new THREE.Shape(), w = 150, h = 520, r = 100;
+  s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r);
+  s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h);
+  s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelThickness: 1.6, bevelSize: 5, bevelSegments: 1, curveSegments: 24 });
+  geo.rotateX(-Math.PI / 2).translate(0, -1.8, -32);
+  mesh(geo, '#63ab43', 0, 0, 0).castShadow = false;
+}
 const waters = [];
 function water(w, d, x, y, z) {
   const m = mesh(new THREE.PlaneGeometry(w, d, 16, 160).rotateX(-Math.PI / 2), '#2a9fb8', x, y, z);
   m.castShadow = false; waters.push(m);
 }
-water(120, 960, -148, -0.2, -32);
-box(8, 0.06, 940, '#efd595', -86, 0.01, -32);                      // sandy coast
+water(800, 1400, 0, -1.6, -32);
+box(8, 0.06, 840, '#efd595', -146, 0.01, -32);                      // sandy coast
 
 // A ribbon that follows the road curve
 function ribbon(offset, width, y, color) {
@@ -79,7 +87,11 @@ function palm(x, z) {
   }
   palms.push(top);
 }
-for (let z = -485; z < 425; z += 17) { palm(roadX(z) - 9, z); palm(roadX(z + 8) + 9, z + 8); palm(-80, z); }
+const nearBoard = z => { const m = (((z + 478) % 64) + 64) % 64; return m < 7 || m > 57; }; // keep district boards clear
+for (let z = -485; z < 425; z += 17) {
+  palm(roadX(z) - 9, z); if (!nearBoard(z + 8)) palm(roadX(z + 8) + 9, z + 8);
+  palm(-132, z); palm(134, z + 6);
+}
 
 function bench(x, z) { box(2, 0.2, 0.6, '#8b5a2b', x, 0.5, z); box(2, 0.6, 0.1, '#8b5a2b', x, 0.9, z + 0.3); }
 function lamp(x, z) { cyl(0.08, 0.1, 3, '#333', x, 1.5, z); ball(0.25, '#ffd27a', x, 3.1, z); }
@@ -140,7 +152,6 @@ const DISTRICTS = DATA.map(([name, ml, list], i) => {
     const z = mid + (k - 1) * 20, side = k === 1 ? -1 : 1, x = roadX(z) + side * 27;
     box(22, 0.05, 3, '#c9a57b', roadX(z) + side * 15, 0.03, z);   // lane from the highway
     props[kind](x, z);
-    board(mal, en, x - side * 8, z - 3.5);
     lamp(x - side * 11, z + 2.5); bench(x, z + 4);
     return { name: en, ml: mal, x: x - side * 3, z: z + 1 };
   });
@@ -229,3 +240,46 @@ function animateWorld(t) {
     a.needsUpdate = true;
   }
 }
+
+// ---------- Jumping fish and water ripples ----------
+const pools = DISTRICTS.flatMap((d, i) => DATA[i][2].split(',').map((s, k) => {
+  const z = (i - 7) * 64 + (k - 1) * 20;
+  return s.endsWith('|water') ? { x: roadX(z) + (k === 1 ? -27 : 27), z: z - 3 } : null;
+})).filter(Boolean);
+const fishes = Array.from({ length: 12 }, () => {
+  const g = new THREE.Group(), skin = mat('#c7d3dd');
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), skin); body.scale.set(0.35, 0.55, 1.3);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.5, 4), skin); tail.rotation.x = Math.PI / 2; tail.position.z = -0.85; tail.scale.x = 0.2;
+  g.add(body, tail); g.visible = false; scene.add(g);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 24).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }));
+  ring.visible = false; scene.add(ring);
+  return { g, ring, start: Math.random() * 4 };
+});
+function jumpFish(t) {
+  const p = camera.position;
+  for (const f of fishes) {
+    const age = t - f.start;
+    if (age > 2.5) { // choose the next jump: a nearby pool, or the sea
+      f.start = t + Math.random() * 3;
+      const near = pools.filter(q => Math.hypot(q.x - p.x, q.z - p.z) < 70);
+      const q = near.length && Math.random() < 0.7 ? near[Math.floor(Math.random() * near.length)] : null;
+      const side = p.x < 0 ? -1 : 1;
+      f.x = q ? q.x + Math.random() * 8 - 4 : side * (158 + Math.random() * 25);
+      f.z = q ? q.z + Math.random() * 5 - 2.5 : p.z + Math.random() * 90 - 45;
+      f.y = q ? 0.1 : -1.5;
+      continue;
+    }
+    if (age < 0) { f.g.visible = f.ring.visible = false; continue; }
+    const k = age / 1.1;
+    f.g.visible = k < 1;
+    f.g.position.set(f.x, f.y + Math.sin(k * Math.PI) * 2.2, f.z + k * 2 - 1);
+    f.g.rotation.x = (k - 0.5) * 2;
+    const r = k < 1 ? age : age - 1.1; // ripple at take-off and landing
+    f.ring.visible = r < 1;
+    f.ring.position.set(f.x, f.y + 0.05, f.z + (k < 1 ? -1 : 1));
+    f.ring.scale.setScalar(0.5 + r * 2.5); f.ring.material.opacity = Math.max(0, 1 - r);
+  }
+}
+const waves = animateWorld;
+animateWorld = t => { waves(t); jumpFish(t); };

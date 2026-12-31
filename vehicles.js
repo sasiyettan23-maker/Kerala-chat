@@ -144,8 +144,8 @@ animateAvatar = (g, t, moving, dt) => {
   const p = avatar.position;                  // go faster than walking
   if (lastPos && Math.hypot(p.x - lastPos.x, p.z - lastPos.z) < 1) {
     const k = SPEED[u.type] - 1;
-    p.x = Math.min(88, Math.max(-88, p.x + (p.x - lastPos.x) * k));
-    p.z = Math.min(425, Math.max(-490, p.z + (p.z - lastPos.z) * k));
+    p.x = Math.min(140, Math.max(-140, p.x + (p.x - lastPos.x) * k));
+    p.z = Math.min(440, Math.max(-505, p.z + (p.z - lastPos.z) * k));
   }
   alt = u.type === 'heli' ? Math.min(70, Math.max(0, alt + lift * 14 * dt)) : 0;
   p.y = alt; vy = 0;
@@ -167,7 +167,7 @@ renderer.render = (s, c) => {
   marker.visible = topView; names.forEach(n => n.visible = topView);
   if (topView) {
     marker.position.set(avatar.position.x, 12, avatar.position.z);
-    c.position.set(0, 850, -32); c.lookAt(0, 0, -32);
+    c.position.set(0, 980, -32); c.lookAt(0, 0, -32);
   }
   draw(s, c);
 };
@@ -227,7 +227,7 @@ const offBtn = floating('🚶 ഇറങ്ങുക', 'bottom:190px', () => {
   const p = avatar.position;
   me.drop = { spot: me.ride.spot, x: p.x, z: p.z, r: avatar.rotation.y };
   me.ride = null; lift = 0;
-  p.x += p.x > 80 ? -3 : 3; offBtn.hidden = true; sync();
+  p.x += p.x > 130 ? -3 : 3; offBtn.hidden = true; sync();
 });
 
 setInterval(() => {

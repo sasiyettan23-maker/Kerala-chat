@@ -227,8 +227,8 @@ let sent = 0, last = '';
       if (len > 1) { x /= len; f /= len; }
       const dx = (x * Math.cos(yaw) - f * Math.sin(yaw)) * 7 * dt;
       const dz = (-x * Math.sin(yaw) - f * Math.cos(yaw)) * 7 * dt;
-      pos.x = Math.min(88, Math.max(-88, pos.x + dx));
-      pos.z = Math.min(425, Math.max(-490, pos.z + dz));
+      pos.x = Math.min(140, Math.max(-140, pos.x + dx));
+      pos.z = Math.min(440, Math.max(-505, pos.z + dz));
       avatar.rotation.y = Math.atan2(dx, dz);
     }
     vy -= 20 * dt; pos.y = Math.max(0, pos.y + vy * dt); if (!pos.y) vy = 0;
