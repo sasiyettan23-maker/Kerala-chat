@@ -1,0 +1,286 @@
+// Follow camera, real turning, collectibles, animals, grass, butterflies
+(() => {
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// ---------- Vehicles: turning radius + camera behind ----------
+//            top speed, turning radius
+const CAR = { cycle: [11, 2.5], scooter: [15, 3], auto: [14, 3.2], bike: [19, 3.5], car: [21, 6], heli: [28, 8] };
+Object.keys(SPEED).forEach(k => SPEED[k] = 1);
+let drive = null;
+const before = animateAvatar;
+animateAvatar = (g, t, moving, dt) => {
+  before(g, t, moving, dt);
+  if (g !== avatar) return;
+  const type = g.userData.type, p = g.position;
+  if (!type) { drive = null; return; }
+  if (!drive || Math.hypot(p.x - drive.x, p.z - drive.z) > 2) drive = { x: p.x, z: p.z, h: g.rotation.y, v: 0 };
+  const key = (a, b) => keys[a] || keys[b] ? 1 : 0;
+  const steer = clamp(joy.x + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'), -1, 1);
+  const gas = clamp(joy.y + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown'), -1, 1);
+  const [max, radius] = CAR[type];
+  drive.v += (gas * max * (gas < 0 ? 0.35 : 1) - drive.v) * Math.min(1, dt * 1.6);
+  let turn = drive.v / radius * steer;
+  if (type === 'heli') turn = steer;
+  drive.h -= clamp(turn, -1.8, 1.8) * dt;
+  drive.x = clamp(drive.x + Math.sin(drive.h) * drive.v * dt, -88, 88);
+  drive.z = clamp(drive.z + Math.cos(drive.h) * drive.v * dt, -490, 425);
+  p.x = drive.x; p.z = drive.z; g.rotation.y = drive.h; lastPos = p.clone();
+  if (['bike', 'scooter', 'cycle'].includes(type)) g.userData.vehicle.rotation.z = steer * drive.v / max * 0.3;
+  const want = drive.h + Math.PI;
+  yaw += Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)) * Math.min(1, dt * 5);
+};
+
+// ---------- Collectibles ----------
+const ITEMS = [['ഏലക്ക', '🌿', 250], ['ചക്ക', '🍈', 200], ['കുട', '☂️', 100], ['മാങ്ങ', '🥭', 100], ['പൂവ്', '🌸', 50]];
+function icon(emoji, name) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), glow = x.createRadialGradient(64, 64, 5, 64, 64, 62);
+  glow.addColorStop(0, '#fffbd0'); glow.addColorStop(1, 'rgba(255,210,0,0)');
+  x.fillStyle = glow; x.fillRect(0, 0, 128, 128);
+  x.textAlign = 'center'; x.font = '60px sans-serif'; x.fillText(emoji, 64, 80);
+  x.font = 'bold 24px sans-serif'; x.fillStyle = '#12372a'; x.fillText(name, 64, 116);
+  return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+}
+function place(s) { // a new random spot near a road
+  const z = rnd(-480, 415);
+  s.position.set(clamp(roadX(z) + rnd(4, 28) * (Math.random() < 0.5 ? -1 : 1), -86, 86), 1.2, z);
+}
+const items = [];
+for (const [name, emoji, points] of ITEMS) {
+  const m = icon(emoji, name);
+  for (let i = 0; i < 14; i++) {
+    const s = new THREE.Sprite(m); place(s); s.userData = { points, back: 0 };
+    scene.add(s); items.push(s);
+  }
+}
+let score = 0;
+try { score = +localStorage.getItem('gkScore') || 0; } catch {}
+document.head.insertAdjacentHTML('beforeend', `<style>
+#score{position:fixed;top:96px;left:10px;padding:6px 14px;border-radius:20px;background:#12372acc;color:#ffd96a;font:bold 16px sans-serif;z-index:3}
+.plus{position:fixed;left:50%;top:40%;color:#ffd21f;font:bold 30px sans-serif;text-shadow:0 2px 4px #000;pointer-events:none;z-index:4;animation:up 1s forwards}
+@keyframes up{from{transform:translate(-50%,0)}to{transform:translate(-50%,-70px);opacity:0}}</style>`);
+$('hud').insertAdjacentHTML('beforeend', `<div id="score">🏆 ${score}</div>`);
+
+// ---------- Animals, butterflies, grass ----------
+const M = c => new THREE.MeshLambertMaterial({ color: c });
+function ball(g, color, sx, sy, sz, x, y, z) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), M(color));
+  m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m);
+}
+function animal(kind) {
+  const g = new THREE.Group();
+  if (kind === 'hen') {
+    ball(g, '#b5531f', .25, .25, .33, 0, .4, 0); ball(g, '#c96a2b', .13, .15, .13, 0, .7, .25);
+    ball(g, '#d62828', .03, .08, .09, 0, .87, .25); ball(g, '#f4b400', .04, .03, .09, 0, .7, .39);
+    ball(g, '#3b2410', .08, .22, .14, 0, .6, -.32);
+    for (const x of [-.09, .09]) ball(g, '#f4b400', .025, .18, .025, x, .16, 0);
+  } else {
+    const cow = kind === 'cow', body = cow ? '#f3eee4' : '#d9c3a0';
+    ball(g, body, .5, .48, .9, 0, 1, 0); ball(g, body, .27, .3, .36, 0, 1.45, .95);
+    ball(g, '#e8a7a0', .17, .14, .14, 0, 1.33, 1.25);
+    for (const x of [-.17, .17]) {
+      ball(g, '#111', .045, .045, .045, x, 1.55, 1.24); ball(g, '#8a6a45', .05, .2, .05, x, 1.8, .85);
+      ball(g, body, .17, .06, .09, x * 1.9, 1.55, .85);
+    }
+    for (const x of [-.28, .28]) for (const z of [-.5, .5]) ball(g, '#6b5138', .09, .42, .09, x, .42, z);
+    if (cow) { ball(g, '#4a2c1d', .3, .3, .4, .27, 1.15, -.2); ball(g, '#4a2c1d', .3, .28, .3, -.28, 1, .35); }
+    g.scale.setScalar(cow ? 1.1 : 0.7);
+  }
+  scene.add(g); return g;
+}
+const animals = [['cow', 4], ['goat', 6], ['hen', 8]].flatMap(([k, n]) =>
+  Array.from({ length: n }, () => ({ g: animal(k), h: rnd(0, 6.28), wait: 0 })));
+const flies = Array.from({ length: 14 }, (_, i) => {
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: ['#ff9f1c', '#ffd60a', '#4cc9f0', '#f72585'][i % 4], side: THREE.DoubleSide });
+  for (const x of [-1, 1]) {
+    const wing = new THREE.Group(), w = new THREE.Mesh(new THREE.CircleGeometry(.16, 8), m);
+    w.rotation.x = -Math.PI / 2; w.position.x = x * .15; wing.add(w); g.add(wing);
+  }
+  scene.add(g); return { g, x: rnd(-15, 15), z: rnd(-15, 15) };
+});
+const COUNT = 700, AREA = 60, dummy = new THREE.Object3D();
+const blade = new THREE.ConeGeometry(.07, .5, 3); blade.translate(0, .25, 0);
+const grass = new THREE.InstancedMesh(blade, M('#4f9d2f'), COUNT);
+grass.frustumCulled = false; scene.add(grass);
+const tufts = Array.from({ length: COUNT }, () => [rnd(0, AREA), rnd(0, AREA), rnd(.6, 1.3)]);
+const wrap = (v, c) => c + ((((v - c) % AREA) + AREA * 1.5) % AREA) - AREA / 2;
+
+let last = performance.now(), gx = 1e9, gz = 1e9;
+(function live() {
+  requestAnimationFrame(live);
+  const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), t = now / 1000; last = now;
+  if (!avatar) return;
+  const p = avatar.position;
+  if (Math.hypot(p.x - gx, p.z - gz) > 4) { // move the grass with the player, not on roads
+    gx = p.x; gz = p.z;
+    tufts.forEach(([x, z, s], i) => {
+      const wx = wrap(x, gx), wz = wrap(z, gz);
+      dummy.position.set(wx, 0, wz); dummy.scale.setScalar(Math.abs(wx - roadX(wz)) < 6 ? 0 : s);
+      dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
+    });
+    grass.instanceMatrix.needsUpdate = true;
+  }
+  for (const s of items) {
+    const u = s.userData;
+    if (!s.visible) { if (now > u.back) { place(s); s.visible = true; } continue; }
+    s.scale.setScalar(1.8 + Math.sin(t * 6 + s.position.z) * .4); // blink
+    if (p.y < 2 && Math.hypot(s.position.x - p.x, s.position.z - p.z) < 1.8) {
+      s.visible = false; u.back = now + 15000; score += u.points;
+      $('score').textContent = '🏆 ' + score;
+      try { localStorage.setItem('gkScore', score); } catch {}
+      const d = document.createElement('div'); d.className = 'plus'; d.textContent = '+' + u.points;
+      document.body.append(d); setTimeout(() => d.remove(), 1000);
+    }
+  }
+  for (const a of animals) {
+    const q = a.g.position;
+    if (Math.hypot(q.x - p.x, q.z - p.z) > 70) q.set(p.x + rnd(-35, 35), 0, p.z + rnd(-35, 35));
+    if ((a.wait -= dt) < 0) { a.wait = rnd(2, 6); a.h += rnd(-2, 2); a.walk = Math.random() < .7; }
+    if (a.walk) { q.x += Math.sin(a.h) * dt * .8; q.z += Math.cos(a.h) * dt * .8; q.y = Math.abs(Math.sin(t * 6 + a.h)) * .05; }
+    a.g.rotation.y = a.h;
+  }
+  flies.forEach((f, i) => {
+    f.g.position.set(wrap(f.x + Math.sin(t * .5 + i) * 3, p.x), 1.2 + Math.sin(t * 2 + i) * .5, wrap(f.z + Math.cos(t * .4 + i) * 3, p.z));
+    f.g.children.forEach((w, k) => w.rotation.z = Math.sin(t * 18 + i) * (k ? 1 : -1));
+  });
+})();
+})();
+
+// ---------- Dance, emoji acting, punch, location menu, landing ----------
+(() => {
+const EMOJI = '👋 🙏 👍 😂 ❤️ 🎉 👏 😭 😢 😡 💔 🙅 😮 🤔 🤦 🙈 🤷 💪 😎 😴'.split(' ');
+const DANCE = ['Kuthu', 'Disco', 'Sway', 'Bhangra', 'Kaikotti', 'Robot', 'Twist', 'Nagin'];
+let ctx, beatOn = false;
+function tone(freq, len, vol = .2, type = 'sine') {
+  ctx = ctx || new AudioContext(); ctx.resume();
+  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+  o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq / 3, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len);
+}
+const dishyum = () => { tone(900, .08, .25, 'square'); setTimeout(() => tone(160, .35, .5, 'sawtooth'), 70); };
+setInterval(() => { if (beatOn && avatar?.userData.act?.kind === 'dance') tone(130, .15, .15); }, 500);
+
+function perform(g, kind, name) {
+  const u = g.userData;
+  u.act = { kind, name, until: kind === 'dance' ? Infinity : Date.now() + (kind === 'dizzy' ? 3500 : kind === 'punch' ? 400 : 3000) };
+  if (kind === 'emote' || kind === 'dizzy') {
+    const s = label(kind === 'dizzy' ? '💫 ⭐ 💫' : name, .9); s.position.y = 3.4; g.add(s);
+    if (kind === 'dizzy') u.stars = s;
+    setTimeout(() => g.remove(s), 3200);
+  }
+}
+const walk = animateAvatar;
+animateAvatar = (g, t, moving, dt) => {
+  const u = g.userData, b = u.body;
+  b.rotation.y = b.rotation.z = 0; b.position.x = 0;
+  walk(g, t, moving, dt);
+  if (u.type) return;
+  if (g === avatar) { // turn smoothly while walking
+    u.face = u.face ?? g.rotation.y;
+    u.face += Math.atan2(Math.sin(g.rotation.y - u.face), Math.cos(g.rotation.y - u.face)) * Math.min(1, dt * 12);
+    g.rotation.y = u.face;
+  }
+  if (moving) b.rotation.z = Math.sin(t * 10) * .06;
+  const a = u.act;
+  if (!a) return;
+  if (Date.now() > a.until || (moving && a.kind !== 'dizzy')) { u.act = null; return; }
+  const k = Date.now() / 1000 * Math.PI * 2, s = Math.sin(k), f = Math.sin(k * 3), L = u.left.rotation, R = u.right.rotation;
+  const arms = (lx, lz, rx, rz) => { L.x = lx; L.z = lz; R.x = rx; R.z = rz; };
+  const hop = h => b.position.y = Math.abs(s) * h;
+  if (a.kind === 'punch') { arms(0, -.1, -1.6, .1); b.rotation.x = .25; return; }
+  if (a.kind === 'dizzy') { b.rotation.z = Math.sin(k) * .3; b.rotation.x = Math.cos(k) * .2; u.stars.position.x = Math.sin(k * 2) * .4; return; }
+  const n = a.name;
+  if (a.kind === 'dance') {
+    if (n === 'Kuthu') { hop(.3); arms(-2 + s, -.9, -2 - s, .9); u.legL.rotation.z = -.25; u.legR.rotation.z = .25; }
+    if (n === 'Disco') { arms(0, -.4, 0, s > 0 ? 2.6 : .8); b.rotation.y = s * .5; hop(.1); }
+    if (n === 'Sway') { b.rotation.z = s * .3; arms(0, -1.2 + s * .5, 0, 1.2 + s * .5); }
+    if (n === 'Bhangra') { hop(.35); arms(0, -2.6 + f * .2, 0, 2.6 - f * .2); }
+    if (n === 'Kaikotti') { const c = (s + 1) / 2; arms(-1.4, .5 * c - .5, -1.4, .5 - .5 * c); b.rotation.y = Math.sin(k / 4) * 1.2; hop(.08); }
+    if (n === 'Robot') { const q = Math.round(s); arms(-1.5 * Math.abs(q), -.1, -1.5 * (1 - Math.abs(q)), .1); b.rotation.y = q * .6; }
+    if (n === 'Twist') { b.rotation.y = Math.sin(k * 2) * .8; arms(-.8, -.5, -.8, .5); }
+    if (n === 'Nagin') { arms(-2.8, .35, -2.8, -.35); b.position.x = s * .3; b.rotation.z = -s * .25; }
+    return;
+  }
+  if (n === '👋') R.z = 2.4 + f * .4;
+  else if (n === '🙏') { arms(-1.3, .4, -1.3, -.4); b.rotation.x = .2; }
+  else if (n === '👍' || n === '💪') arms(0, n === '💪' ? -2.2 : -.1, -1.7, n === '💪' ? 2.2 : .1);
+  else if (n === '😂') { b.position.y = Math.abs(f) * .15; b.rotation.x = -.25 + f * .1; arms(-.9, .4, -.9, -.4); }
+  else if (n === '😭' || n === '😢' || n === '🙈') { arms(-2.3, .35, -2.3, -.35); b.rotation.x = .25; b.position.x = n === '🙈' ? 0 : f * .06; }
+  else if (n === '👏') { const c = Math.abs(f) * .5; arms(-1.4, c, -1.4, -c); }
+  else if (n === '🎉' || n === '❤️') { arms(0, -2.6, 0, 2.6); hop(.3); }
+  else if (n === '😡') { b.position.x = Math.sin(k * 8) * .05; arms(f, -.5, -f, .5); u.legL.rotation.x = Math.max(0, f); }
+  else if (n === '🙅') arms(-1.6, .8, -1.6, -.8);
+  else if (n === '🤷' || n === '😮') arms(-.6, -1.2, -.6, 1.2);
+  else if (n === '🤔') { R.x = -2; R.z = -.3; b.rotation.z = .12; }
+  else if (n === '🤦' || n === '💔') { R.x = -2.4; R.z = -.3; b.rotation.x = .35; }
+  else if (n === '😴') { b.rotation.z = .3 + s * .05; b.rotation.x = .2; }
+  else if (n === '😎') { arms(0, -.6, 0, .6); b.rotation.y = s * .2; }
+};
+socket.on('act', m => {
+  const o = others[m.id];
+  if (!o) return;
+  perform(o.a, m.kind, m.name);
+  if (m.kind !== 'punch') return;
+  const target = m.target === socket.id ? avatar : others[m.target]?.a;
+  if (target) { perform(target, 'dizzy'); if (target.position.distanceTo(avatar.position) < 20) dishyum(); }
+});
+function act(kind, name) { perform(avatar, kind, name); socket.emit('act', { kind, name }); }
+let lastPunch = 0;
+function punch() {
+  if (me.ride || Date.now() - lastPunch < 1500) return;
+  lastPunch = Date.now();
+  const near = Object.entries(others).find(([, o]) => o.a.position.distanceTo(avatar.position) < 2.5);
+  perform(avatar, 'punch');
+  socket.emit('act', { kind: 'punch', target: near?.[0] });
+  if (near) { perform(near[1].a, 'dizzy'); dishyum(); }
+}
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+#emo{position:fixed;left:10px;right:80px;bottom:150px;max-width:340px;padding:8px;border-radius:18px;background:#0f332cf2;color:#fff;z-index:6}
+#emo button{background:#ffffff18;color:#fff;border:0;border-radius:10px;padding:8px 2px;margin:0;min-width:0}
+#emoGrid{display:grid;gap:6px;margin:6px 0}
+#emo .wide{width:100%;margin-top:4px}
+#kmap{width:90px;position:sticky;top:0;float:left}
+#list.places{display:block;max-height:60vh;overflow:auto;text-align:left}
+#list.places button{display:block;width:calc(100% - 100px);margin:4px 0 4px 100px;text-align:left}
+#list.places h4{margin:8px 0 2px 100px;color:#ffd96a}
+#start[hidden]{display:none}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:10;background:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 800' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='s' x2='0' y2='1'><stop stop-color='#ff9a62'/><stop offset='1' stop-color='#ffe6a7'/></linearGradient><g id='p' fill='none' stroke-linecap='round'><path d='M0 0Q25-110 5-220' stroke='#5b3a1e' stroke-width='14'/><path d='M5-220q-60-40-100 20M5-220q-40-80-95-55M5-220q10-90-20-105M5-220q50-80 100-50M5-220q70-30 95 35' stroke='#14603a' stroke-width='16'/></g></defs><rect width='400' height='800' fill='url(#s)'/><circle cx='200' cy='230' r='60' fill='#fff3b0'/><path d='M0 560h400v240H0z' fill='#2b8fb3'/><path d='M0 660q200-70 400 10v130H0z' fill='#3f8f3a'/><use href='#p' x='45' y='700'/><use href='#p' transform='translate(365 720) scale(-1.2 1.2)'/><path d='M150 610q50 30 100 0z' fill='#5b3a1e'/></svg>`)}") center/cover}</style>`);
+
+$('actions').insertAdjacentHTML('afterbegin', '<button id="emoBtn" class="glass">😀 Dance</button>');
+$('hud').insertAdjacentHTML('beforeend', '<div id="emo" hidden><button id="tabE">😀 Emotes</button> <button id="tabD">🕺 Dance</button><div id="emoGrid"></div><button id="beat" class="wide">🔇 Beat</button><button id="punch" class="wide">👊 Punch</button></div>');
+function tab(dance) {
+  $('emoGrid').style.gridTemplateColumns = `repeat(${dance ? 4 : 5},1fr)`;
+  $('emoGrid').replaceChildren(...(dance ? DANCE : EMOJI).map(n => {
+    const x = document.createElement('button'); x.textContent = n;
+    x.onclick = () => { act(dance ? 'dance' : 'emote', n); $('emo').hidden = true; };
+    return x;
+  }));
+  $('beat').hidden = !dance;
+}
+$('emoBtn').onclick = () => { $('emo').hidden = !$('emo').hidden; tab(false); };
+$('tabE').onclick = () => tab(false); $('tabD').onclick = () => tab(true);
+$('beat').onclick = () => { beatOn = !beatOn; $('beat').textContent = beatOn ? '🔊 Beat' : '🔇 Beat'; };
+$('punch').onclick = punch;
+
+// Location list with a small Kerala map
+const SHAPE = '8,4 24,10 38,34 56,42 62,58 76,66 72,84 86,100 82,118 92,132 84,150 96,166 88,184 92,204 80,212 62,194 52,170 46,146 38,122 32,96 22,66 12,36';
+$('mapBtn').onclick = () => {
+  $('mapTitle').textContent = 'സ്ഥലങ്ങൾ'; $('modal').hidden = false;
+  const list = $('list'); list.className = 'places';
+  const dots = DISTRICTS.map((d, i) => `<circle cx="${18 + i * 4.8}" cy="${18 + i * 13.5}" r="3.5" fill="${d.name === me.district ? '#e01b24' : '#12372a'}"/>`).join('');
+  list.innerHTML = `<svg id="kmap" viewBox="0 0 100 220"><polygon points="${SHAPE}" fill="#aab877"/>${dots}</svg>`;
+  const count = p => Object.values(others).filter(o => Math.hypot(o.p.x - p.x, o.p.z - p.z) < 25).length;
+  const head = text => { const h = document.createElement('h4'); h.textContent = text; list.append(h); };
+  const row = (d, p) => {
+    const x = document.createElement('button'), n = count(p);
+    x.textContent = p.ml + (n ? `  👥 ${n}` : ''); x.onclick = () => teleport(d, p); list.append(x);
+  };
+  const busy = DISTRICTS.flatMap(d => d.places.map(p => [d, p])).filter(([, p]) => count(p))
+    .sort((a, b) => count(b[1]) - count(a[1])).slice(0, 3);
+  if (busy.length) { head('🔥 തിരക്കുള്ള സ്ഥലങ്ങൾ'); busy.forEach(x => row(...x)); }
+  DISTRICTS.forEach((d, i) => { head(`${String(i + 1).padStart(2, '0')} ${d.ml}`); d.places.forEach(p => row(d, p)); });
+};
+})();

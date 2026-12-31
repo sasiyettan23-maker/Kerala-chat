@@ -4,7 +4,7 @@ const server = require('http').createServer(app);
 const io = require('socket.io')(server);
 // Game files sit next to server.js. Only these are sent to players.
 const path = require('path');
-for (const f of ['index.html', 'style.css', 'world.js', 'game.js', 'wardrobe.js', 'vehicles.js'])
+for (const f of ['index.html', 'style.css', 'world.js', 'game.js', 'wardrobe.js', 'vehicles.js', 'extras.js'])
   app.get(f === 'index.html' ? ['/', '/index.html'] : '/' + f, (req, res) => res.sendFile(path.join(__dirname, f)));
 
 const players = {};
@@ -74,6 +74,7 @@ io.on('connection', socket => {
   });
 
   socket.on('wave', () => socket.broadcast.emit('wave', socket.id));
+  socket.on('act', a => players[socket.id] && socket.broadcast.emit('act', { id: socket.id, kind: str(a?.kind, 6), name: str(a?.name, 10), target: str(a?.target, 40) }));
 
   // --- ഫ്രണ്ട് ലിസ്റ്റ് ഇവന്റുകൾ (Friends List Events) ---
   
