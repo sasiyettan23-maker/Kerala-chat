@@ -342,7 +342,7 @@ animateAvatar = (g, t, moving, dt) => {
       const dx = p.x - prev.x, dz = p.z - prev.z, len = Math.hypot(dx, dz);
       if (len > 0.001 && len < 1) { // a gentle push walks, a full push runs
         const speed = 2.5 + stickMag * stickMag * 10.5;
-        p.x = Math.min(140, Math.max(-140, prev.x + dx / len * speed * dt));
+        p.x = Math.min(190, Math.max(-190, prev.x + dx / len * speed * dt));
         p.z = Math.min(440, Math.max(-505, prev.z + dz / len * speed * dt));
       }
     }
