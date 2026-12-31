@@ -179,6 +179,7 @@ let last = performance.now(), gx = 1e9, gz = 1e9;
     f.g.children.forEach((w, k) => w.rotation.z = Math.sin(t * 18 + i) * (k ? 1 : -1));
   });
 })();
+window.animals = animals; // used by models.js
 })();
 
 // ---------- Dance, emoji acting, punch, location menu, landing ----------
