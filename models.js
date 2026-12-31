@@ -3,8 +3,8 @@
 const BASE = 'https://raw.githubusercontent.com/ChrisWu132/real-3d-models/8048e789871e89d5044d801a0cf975e5cabfd395/glb/';
 // name: [file, real height in metres]
 const LIST = {
-  palm: ['coconut_palm_tree', 7.5], auto: ['auto_rickshaw', 1.75], car: ['hatchback_car', 1.5],
-  scooter: ['modern_commuter_scooter', 1.15], bike: ['cafe_racer_motorcycle', 1.1], cycle: ['roadster_bicycle', 1.1],
+  palm: ['coconut_palm_tree', 7.5], auto: ['auto_rickshaw', 2.15], car: ['hatchback_car', 1.5],
+  scooter: ['modern_commuter_scooter', 1.3], bike: ['cafe_racer_motorcycle', 1.45], cycle: ['roadster_bicycle', 1.6],
   heli: ['civilian_utility_helicopter', 2.9], boat: ['wooden_canoe', 2.9], bench: ['park_bench', 0.95],
   stall: ['market_stall', 3.5], goat: ['farm_goat', 0.85], cow: ['holstein_cow', 1.45], hen: ['farm_chicken', 0.42]
 };

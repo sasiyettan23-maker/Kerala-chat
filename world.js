@@ -114,13 +114,29 @@ function board(ml, en, x, z) {
   for (const s of [-2, 2]) cyl(0.13, 0.16, 3.4, '#8a5a2e', x + s, 1.7, z - 0.2);
 }
 
+// Natural water: moving ripples with light and dark waves
+const ripples = [];
+function ripple(geo, x, y, z) {
+  geo.rotateX(-Math.PI / 2);
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3));
+  const m = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: '#bfe9ff', flatShading: true }));
+  m.position.set(x, y, z); scene.add(m); ripples.push(m);
+}
+function pond(x, z, r) {
+  ripple(new THREE.RingGeometry(0.01, r, 40, 10), x, 0.14, z);
+  for (let i = 0; i < 34; i++) { // uneven muddy, stony bank
+    const a = i / 34 * Math.PI * 2, k = r + 0.2 + Math.sin(i * 7) * 0.2;
+    ball(0.45 + (i % 3) * 0.15, i % 4 ? '#6f5a3c' : '#8b8d84', x + Math.cos(a) * k, 0, z + Math.sin(a) * k).scale.y = 0.55;
+  }
+}
+
 // Scenery for each kind of place
 const glow = (x, y, z) => ball(0.18, '#ffd27a', x, y, z);
 const props = {
   beach(x, z) { box(12, 0.08, 10, '#efd595', x, 0.05, z); for (const s of [-3, 3]) { cyl(0.08, 0.08, 2, '#fff', x + s, 1, z); cone(1.6, 0.7, s < 0 ? '#e4572e' : '#1d8fa8', x + s, 2.2, z); } },
   fort(x, z) { for (let i = -3; i <= 3; i++) box(1.7, i % 2 ? 2.2 : 3, 1.4, '#a9623f', x + i * 1.7, 1.4, z - 4); cyl(2, 2.3, 4, '#9a5636', x - 7, 2, z - 4); cyl(2, 2.3, 4, '#9a5636', x + 7, 2, z - 4); },
   hill(x, z) { for (const [dx, h] of [[-7, 7], [0, 11], [7, 6]]) cone(6, h, '#3f7d3a', x + dx, h / 2, z - 11); },
-  water(x, z) { box(12, 0.08, 9, '#2a9fb8', x, 0.06, z - 3); box(5, 0.8, 2, '#5b3a21', x, 0.5, z - 3); cyl(1.1, 1.1, 3.5, '#c99a4b', x, 1.2, z - 3).rotation.z = Math.PI / 2; },
+  water(x, z) { pond(x, z - 3, 6); },
   temple(x, z) { box(7, 2.6, 4, '#f1e2bd', x, 1.3, z - 5); for (let i = 0; i < 2; i++) cone(5 - i * 1.6, 1.6, '#a63d2f', x, 3.4 + i * 1.3, z - 5).rotation.y = Math.PI / 4; cyl(0.1, 0.1, 6, '#d4a017', x + 5, 3, z - 3); },
   town(x, z) { for (const [dx, c] of [[-4, '#f1dca7'], [3, '#d9e8d0']]) { box(4.5, 2.6, 3, c, x + dx, 1.3, z - 5); cone(3.6, 1.6, '#a63d2f', x + dx, 3.4, z - 5); } },
   falls(x, z) { box(10, 7, 3, '#77716a', x, 3.5, z - 8); box(3, 7, 0.2, '#dff6ff', x, 3.5, z - 6.4); box(8, 0.08, 6, '#2a9fb8', x, 0.06, z - 3); },
@@ -245,6 +261,16 @@ function animateAvatar(g, t, moving, dt) {
   u.left.rotation.z = -0.08;
 }
 function animateWorld(t) {
+  for (const m of ripples) {
+    const p = m.geometry.attributes.position, c = m.geometry.attributes.color;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i);
+      const h = Math.sin(x * 1.9 + t * 2.4) * 0.6 + Math.sin(z * 2.7 - t * 1.8) * 0.4;
+      p.setY(i, h * 0.09);
+      c.setXYZ(i, 0.1 + h * 0.07, 0.48 + h * 0.13, 0.62 + h * 0.13);
+    }
+    p.needsUpdate = c.needsUpdate = true;
+  }
   palms.forEach((p, i) => p.rotation.z = Math.sin(t * 1.3 + i) * 0.06);
   for (const w of waters) {
     const a = w.geometry.attributes.position;
@@ -328,3 +354,51 @@ function jumpFish(t) {
 }
 const waves = animateWorld;
 animateWorld = t => { waves(t); jumpFish(t); };
+
+// ---------- Village roads, streams (thodu), small bridges, houses, trees ----------
+const lanes = [];
+DISTRICTS.forEach((d, i) => {
+  const mid = (i - 7) * 64;
+  for (const [side, z] of [[-1, mid - 24], [1, mid]]) {
+    const x0 = roadX(z), at = n => x0 + side * n;
+    lanes.push({ x: at(42), z });
+    box(70, 0.05, 3.2, '#8d7a62', at(40), 0.05, z);             // village road
+    ripple(new THREE.PlaneGeometry(4.5, 24, 8, 40), at(50), 0.09, z); // stream
+    for (const e of [-2.6, 2.6]) box(0.8, 0.3, 24, '#5f7d35', at(50 + e), 0.1, z);
+    box(7, 0.16, 3.6, '#9b9388', at(50), 0.22, z);              // bridge deck
+    for (const e of [-1.7, 1.7]) {
+      box(7, 0.12, 0.12, '#e9e4d8', at(50), 1, z + e);
+      for (let k = -3; k <= 3; k += 1.5) box(0.14, 0.8, 0.14, '#e9e4d8', at(50) + k, 0.6, z + e);
+    }
+    for (const [n, dz, wall] of [[63, -5, '#f1dca7'], [72, 5, '#d9e8d0'], [78, -5, '#f3c9b0']]) {
+      box(4, 2.4, 3.4, wall, at(n), 1.2, z + dz);
+      cone(3.4, 1.6, '#a63d2f', at(n), 3.2, z + dz).rotation.y = Math.PI / 4;
+    }
+  }
+});
+const nearLane = (x, z, w) => lanes.some(l => Math.abs(x - l.x) < 42 && Math.abs(z - l.z) < w);
+// Used by the moving grass: no grass in the sea, on roads or in water
+function noGrass(x, z) {
+  return Math.abs(x) > 141 || z < -548 || z > 484 || Math.abs(x - roadX(z)) < 6 || nearLane(x, z, 2) ||
+    lanes.some(l => Math.abs(x - l.x - Math.sign(l.x - roadX(l.z)) * 8) < 3 && Math.abs(z - l.z) < 12) ||
+    pools.some(q => Math.hypot(x - q.x, z - q.z) < 7);
+}
+{ // trees in the empty land (same places for every player)
+  let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const N = 1500, o = new THREE.Object3D();
+  const make = (geo, color) => {
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), N);
+    m.frustumCulled = false; scene.add(m); return m;
+  };
+  const trunks = make(new THREE.CylinderGeometry(0.18, 0.28, 2.4, 6), '#7a5534');
+  const crowns = make(new THREE.IcosahedronGeometry(1.6, 1), '#2f7d32');
+  for (let n = 0, tries = 0; n < N && tries < 20000; tries++) {
+    const x = r() * 276 - 138, z = r() * 1025 - 545, off = Math.abs(x - roadX(z));
+    const inPlace = off < 46 && Math.abs((((z + 480) % 64) + 64) % 64 - 32) < 30;
+    if (off < 14 || inPlace || nearLane(x, z, 10)) continue;
+    const s = 0.7 + r() * 0.8;
+    o.scale.setScalar(s); o.position.set(x, 1.2 * s, z); o.updateMatrix(); trunks.setMatrixAt(n, o.matrix);
+    o.position.y = 3.1 * s; o.updateMatrix(); crowns.setMatrixAt(n, o.matrix); n++;
+    trunks.count = crowns.count = n;
+  }
+}

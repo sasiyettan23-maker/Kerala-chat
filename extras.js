@@ -136,7 +136,7 @@ let last = performance.now(), gx = 1e9, gz = 1e9;
     gx = p.x; gz = p.z;
     tufts.forEach(([x, z, s], i) => {
       const wx = wrap(x, gx), wz = wrap(z, gz);
-      dummy.position.set(wx, 0, wz); dummy.scale.setScalar(Math.abs(wx - roadX(wz)) < 6 ? 0 : s);
+      dummy.position.set(wx, 0, wz); dummy.scale.setScalar(noGrass(wx, wz) ? 0 : s);
       dummy.updateMatrix(); grass.setMatrixAt(i, dummy.matrix);
     });
     grass.instanceMatrix.needsUpdate = true;
