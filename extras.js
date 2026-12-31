@@ -68,33 +68,52 @@ function ball(g, color, sx, sy, sz, x, y, z) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), M(color));
   m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m);
 }
-function animal(kind) {
-  const g = new THREE.Group();
-  if (kind === 'hen') {
-    ball(g, '#b5531f', .25, .25, .33, 0, .4, 0); ball(g, '#c96a2b', .13, .15, .13, 0, .7, .25);
-    ball(g, '#d62828', .03, .08, .09, 0, .87, .25); ball(g, '#f4b400', .04, .03, .09, 0, .7, .39);
-    ball(g, '#3b2410', .08, .22, .14, 0, .6, -.32);
-    for (const x of [-.09, .09]) ball(g, '#f4b400', .025, .18, .025, x, .16, 0);
-  } else {
-    const cow = kind === 'cow', body = cow ? '#f3eee4' : '#d9c3a0';
-    ball(g, body, .5, .48, .9, 0, 1, 0); ball(g, body, .27, .3, .36, 0, 1.45, .95);
-    ball(g, '#e8a7a0', .17, .14, .14, 0, 1.33, 1.25);
-    for (const x of [-.17, .17]) {
-      ball(g, '#111', .045, .045, .045, x, 1.55, 1.24); ball(g, '#8a6a45', .05, .2, .05, x, 1.8, .85);
-      ball(g, body, .17, .06, .09, x * 1.9, 1.55, .85);
-    }
-    for (const x of [-.28, .28]) for (const z of [-.5, .5]) ball(g, '#6b5138', .09, .42, .09, x, .42, z);
-    if (cow) { ball(g, '#4a2c1d', .3, .3, .4, .27, 1.15, -.2); ball(g, '#4a2c1d', .3, .28, .3, -.28, 1, .35); }
-    g.scale.setScalar(cow ? 1.1 : 0.7);
-  }
-  scene.add(g); return g;
+const orb = new THREE.SphereGeometry(1, 14, 10);
+function blob(g, color, sx, sy, sz, x, y, z) {
+  const m = new THREE.Mesh(orb, mat(color)); m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m); return m;
 }
-const animals = [['cow', 4], ['goat', 6], ['hen', 8]].flatMap(([k, n]) =>
-  Array.from({ length: n }, () => ({ g: animal(k), h: rnd(0, 6.28), wait: 0 })));
+const joint = (g, x, y, z) => { const j = new THREE.Group(); j.position.set(x, y, z); g.add(j); return j; };
+function eyes(h, x, y, z, r) {
+  for (const d of [-x, x]) { blob(h, '#1a1210', r, r * 1.2, r, d, y, z); blob(h, '#ffffff', r * .35, r * .35, r * .35, d + r * .3, y + r * .4, z + r * .85); }
+}
+function animal(kind) { // chubby body, big head, big shiny eyes
+  const g = new THREE.Group(), legs = [];
+  const hen = kind === 'hen', cow = kind === 'cow', skin = hen ? '#fff4dc' : cow ? '#fffaf0' : '#e9d3ad';
+  const head = joint(g, 0, hen ? .5 : .95, hen ? .18 : .5), tail = joint(g, 0, hen ? .45 : .85, hen ? -.28 : -.65);
+  if (hen) {
+    blob(g, skin, .3, .28, .34, 0, .4, 0); blob(head, skin, .2, .2, .2, 0, .15, .05);
+    blob(head, '#e5383b', .04, .08, .1, 0, .37, .05); blob(head, '#ffa51f', .06, .045, .09, 0, .12, .26);
+    eyes(head, .09, .19, .2, .04); blob(tail, '#e8a55a', .09, .2, .13, 0, .12, -.05);
+    for (const x of [-.1, .1]) { const l = joint(g, x, .2, 0); blob(l, '#ffa51f', .025, .12, .025, 0, -.1, 0); blob(l, '#ffa51f', .06, .02, .09, 0, -.19, .04); legs.push(l); }
+  } else {
+    blob(g, skin, .46, .42, .66, 0, .75, 0); blob(head, skin, .42, .39, .37, 0, .28, .2);
+    blob(head, cow ? '#ffb3ba' : '#f6dcc0', .25, .17, .16, 0, .13, .5);
+    eyes(head, .18, .36, .52, .075);
+    for (const x of [-1, 1]) {
+      blob(head, '#ff9aa8', .07, .045, .03, x * .3, .2, .49); blob(head, '#6b4a3a', .025, .025, .02, x * .09, .15, .66);
+      blob(head, cow ? '#8a5a3c' : skin, .2, .09, .06, x * .48, .38, .1).rotation.z = -x * .35;
+      blob(head, '#c9a26b', .055, .14, .055, x * .17, .67, .12).rotation.z = -x * .3;
+      for (const z of [-.34, .34]) {
+        const l = joint(g, x * .25, .5, z); blob(l, skin, .13, .27, .13, 0, -.22, 0); blob(l, '#5a3d2b', .14, .07, .14, 0, -.45, 0); legs.push(l);
+      }
+    }
+    if (cow) { blob(g, '#7a4a30', .28, .25, .32, .22, .97, -.18); blob(g, '#7a4a30', .25, .24, .25, -.27, .7, .2); blob(head, '#7a4a30', .17, .17, .14, -.2, .46, .4); }
+    blob(tail, cow ? '#7a4a30' : skin, .07, cow ? .28 : .13, .07, 0, cow ? -.22 : .08, -.05);
+    g.scale.setScalar(cow ? 1.15 : .75);
+  }
+  scene.add(g); return { g, legs, head, tail, hen };
+}
+// each one lives in its own spot, spread over all districts, away from the road
+const animals = DISTRICTS.flatMap((d, i) => ['cow', 'goat', 'hen', 'goat', 'hen'].map((kind, k) => {
+  const a = animal(kind), z = (i - 7) * 64 - 28 + k * 13 + rnd(-3, 3);
+  const x = roadX(z) + (k % 2 ? -1 : 1) * (Math.random() < .5 ? rnd(10, 18) : rnd(40, 70));
+  a.g.position.set(x, 0, z); a.g.rotation.y = rnd(0, 6.28);
+  return Object.assign(a, { x, z, h: a.g.rotation.y, wait: rnd(0, 4), walk: false, step: 0, speed: 0 });
+}));
 const flies = Array.from({ length: 14 }, (_, i) => {
   const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: ['#ff9f1c', '#ffd60a', '#4cc9f0', '#f72585'][i % 4], side: THREE.DoubleSide });
   for (const x of [-1, 1]) {
-    const wing = new THREE.Group(), w = new THREE.Mesh(new THREE.CircleGeometry(.16, 8), m);
+    const wing = new THREE.Group(), w = new THREE.Mesh(new THREE.CircleGeometry(.09, 8), m);
     w.rotation.x = -Math.PI / 2; w.position.x = x * .15; wing.add(w); g.add(wing);
   }
   scene.add(g); return { g, x: rnd(-15, 15), z: rnd(-15, 15) };
@@ -135,10 +154,24 @@ let last = performance.now(), gx = 1e9, gz = 1e9;
   }
   for (const a of animals) {
     const q = a.g.position;
-    if (Math.hypot(q.x - p.x, q.z - p.z) > 70) q.set(p.x + rnd(-35, 35), 0, p.z + rnd(-35, 35));
-    if ((a.wait -= dt) < 0) { a.wait = rnd(2, 6); a.h += rnd(-2, 2); a.walk = Math.random() < .7; }
-    if (a.walk) { q.x += Math.sin(a.h) * dt * .8; q.z += Math.cos(a.h) * dt * .8; q.y = Math.abs(Math.sin(t * 6 + a.h)) * .05; }
-    a.g.rotation.y = a.h;
+    a.g.visible = Math.hypot(q.x - p.x, q.z - p.z) < 75;
+    if (!a.g.visible) continue;
+    if ((a.wait -= dt) < 0) {
+      a.walk = !a.walk; a.wait = a.walk ? rnd(2, 5) : rnd(3, 7);
+      if (a.walk) a.h = Math.hypot(a.x - q.x, a.z - q.z) > 6 ? Math.atan2(a.x - q.x, a.z - q.z) : a.h + rnd(-1.5, 1.5);
+    }
+    a.speed += ((a.walk ? (a.hen ? .7 : .55) : 0) - a.speed) * Math.min(1, dt * 3); // start and stop gently
+    const d = a.h - a.g.rotation.y;
+    a.g.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 2.5);
+    q.x += Math.sin(a.g.rotation.y) * a.speed * dt; q.z += Math.cos(a.g.rotation.y) * a.speed * dt;
+    a.step += a.speed * dt * (a.hen ? 16 : 7);
+    const swing = Math.sin(a.step) * Math.min(1, a.speed * 2) * .5;
+    a.legs.forEach((l, k) => l.rotation.x = (k === 0 || k === 3 ? swing : -swing));
+    q.y = Math.abs(Math.sin(a.step)) * .04 * a.speed;
+    const eat = !a.walk && Math.sin(t * .5 + a.x) > 0; // graze or peck
+    const nod = eat ? (a.hen ? .7 + Math.sin(t * 9 + a.z) * .35 : .75 + Math.sin(t * 5 + a.z) * .06) : Math.sin(t * 1.5 + a.z) * .08;
+    a.head.rotation.x += (nod - a.head.rotation.x) * Math.min(1, dt * 6);
+    a.tail.rotation.z = Math.sin(t * 3 + a.x) * .4;
   }
   flies.forEach((f, i) => {
     f.g.position.set(wrap(f.x + Math.sin(t * .5 + i) * 3, p.x), 1.2 + Math.sin(t * 2 + i) * .5, wrap(f.z + Math.cos(t * .4 + i) * 3, p.z));
@@ -350,4 +383,13 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 goBtn.style.bottom = '140px';
 const x = [...$('hud').children].find(b => b.textContent === '✕' && b.style.position === 'fixed');
 if (x) x.style.bottom = '180px';
+})();
+
+// ---------- Smaller side buttons, drive card clear of stick and character ----------
+(() => {
+document.head.insertAdjacentHTML('beforeend', `<style>
+#actions button,#chatBtn{font-size:12px!important;padding:7px 10px!important;min-height:0!important;margin:2px 0!important}</style>`);
+goBtn.style.left = '12px'; goBtn.style.transform = 'none'; goBtn.style.bottom = '225px';
+const x = [...$('hud').children].find(b => b.textContent === '✕' && b.style.position === 'fixed');
+if (x) Object.assign(x.style, { left: '235px', transform: 'none', bottom: '228px', width: '30px', height: '30px', padding: '0', borderRadius: '50%' });
 })();
