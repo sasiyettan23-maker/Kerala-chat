@@ -174,11 +174,21 @@ function dress(g, p) {
     box(0.24, 0.14, 0.38, '#f4f4f4', 0, -0.58, 0.07, leg);            // shoes
     return leg;
   });
-  if (!pants) {
+  if (L.bottom === 'shorts') { u.legL.children[0].material = u.legR.children[0].material = mat('#c98d63');
+    for (const leg of [u.legL, u.legR]) cyl(0.14, 0.13, 0.25, L.bottomColor, 0, -0.12, 0, leg); }
+  else if (L.bottom === 'saree') {
+    cyl(0.33, 0.5, 0.85, L.bottomColor, 0, 0.45, 0, body); cyl(0.49, 0.5, 0.07, '#d4a017', 0, 0.08, 0, body);
+    box(0.2, 0.85, 0.05, L.bottomColor, 0, 0.98, 0.36, body).rotation.z = -0.6;
+  }
+  else if (!pants) {
     cyl(0.34, 0.42, 0.52, L.bottomColor, 0, 0.45, 0, body);           // mundu
     cyl(0.43, 0.43, 0.07, '#d4a017', 0, 0.22, 0, body);
+    if (L.bottom === 'lungi') for (const [r, y] of [[0.37, 0.6], [0.4, 0.42], [0.43, 0.23]]) cyl(r, r + 0.01, 0.05, '#f4f4f4', 0, y, 0, body);
   }
   cyl(0.29, 0.37, 0.6, L.shirt, 0, 0.97, 0, body);
+  if (L.top === 'kurta') { cyl(0.37, 0.46, 0.4, L.shirt, 0, 0.53, 0, body); box(0.04, 0.45, 0.03, '#d4a017', 0, 1.02, 0.35, body); }
+  if (L.top === 'jacket') { box(0.16, 0.55, 0.04, '#f4f4f4', 0, 0.97, 0.34, body); for (const x of [-0.12, 0.12]) box(0.07, 0.5, 0.05, '#222222', x, 1, 0.35, body).rotation.z = x; }
+  if (L.top === 'stripes') for (const [r, y] of [[0.32, 1.14], [0.345, 0.97], [0.37, 0.8]]) cyl(r, r + 0.008, 0.06, '#fff8e7', 0, y, 0, body);
   [u.left, u.right] = [-0.42, 0.42].map(x => {
     const arm = limb(x, 1.2);
     cyl(0.11, 0.1, 0.26, L.shirt, 0, -0.12, 0, arm);
@@ -199,6 +209,8 @@ function dress(g, p) {
     mesh(new THREE.SphereGeometry(0.52, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), L.headColor, 0, 1.92, -0.04, body);
     box(0.5, 0.06, 0.35, L.headColor, 0, 1.95, 0.5, body);
   }
+  if (L.head === 'hat') { cyl(0.75, 0.75, 0.05, L.headColor, 0, 2.05, -0.03, body); cyl(0.36, 0.42, 0.35, L.headColor, 0, 2.22, -0.03, body); }
+  if (L.head === 'turban') for (let i = 0; i < 3; i++) cyl(0.46 - i * 0.07, 0.52 - i * 0.07, 0.13, L.headColor, 0, 1.98 + i * 0.11, -0.04, body).rotation.z = i % 2 ? 0.1 : -0.1;
   if (L.head === 'band') cyl(0.49, 0.5, 0.14, L.headColor, 0, 1.99, -0.05, body);
   if (L.head === 'jasmine') for (let i = 0; i < 13; i++) {
     const a = Math.PI * (0.5 + i / 12);                               // garland behind the hair
@@ -247,14 +259,36 @@ const pools = DISTRICTS.flatMap((d, i) => DATA[i][2].split(',').map((s, k) => {
   return s.endsWith('|water') ? { x: roadX(z) + (k === 1 ? -27 : 27), z: z - 3 } : null;
 })).filter(Boolean);
 const fishes = Array.from({ length: 12 }, () => {
-  const g = new THREE.Group(), skin = mat('#c7d3dd');
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), skin); body.scale.set(0.35, 0.55, 1.3);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.5, 4), skin); tail.rotation.x = Math.PI / 2; tail.position.z = -0.85; tail.scale.x = 0.2;
-  g.add(body, tail); g.visible = false; scene.add(g);
+  const g = new THREE.Group(), parts = [];
+  const add = (geo, color) => {
+    const m = new THREE.Mesh(geo, color ? new THREE.MeshPhongMaterial({ color, side: THREE.DoubleSide, shininess: 60 })
+      : new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 100, specular: '#ffffff' }));
+    g.add(m); parts.push({ geo, base: geo.attributes.position.array.slice() });
+  };
+  const body = new THREE.SphereGeometry(0.5, 24, 18).rotateX(Math.PI / 2), a = body.attributes.position, colors = [];
+  for (let i = 0; i < a.count; i++) {
+    const z = a.getZ(i) * 2, taper = z < 0 ? 1 + z * 0.7 : 1;
+    a.setXYZ(i, a.getX(i) * 0.42 * taper, a.getY(i) * 0.65 * taper, z * 0.8);
+    const c = new THREE.Color(a.getY(i) > 0.1 ? '#28566b' : a.getY(i) > -0.04 ? '#9fc3cc' : '#eef4f5');
+    colors.push(c.r, c.g, c.b);
+  }
+  body.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); body.computeVertexNormals(); add(body);
+  const fin = pts => { // flat fin, points are [z, y]
+    const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
+    return new THREE.ShapeGeometry(s).rotateY(-Math.PI / 2);
+  };
+  add(fin([[-0.65, 0], [-1.15, 0.38], [-0.95, 0], [-1.15, -0.38]]), '#d9822b');
+  add(fin([[0.2, 0.28], [-0.15, 0.55], [-0.4, 0.2]]), '#d9822b');
+  add(fin([[0.15, -0.26], [-0.2, -0.48], [-0.15, -0.24]]), '#d9822b');
+  for (const x of [-1, 1]) {
+    add(new THREE.SphereGeometry(0.085, 10, 8).translate(x * 0.13, 0.07, 0.55), '#ffe9a8');
+    add(new THREE.SphereGeometry(0.045, 8, 6).translate(x * 0.2, 0.07, 0.57), '#050505');
+  }
+  g.rotation.order = 'YXZ'; g.visible = false; scene.add(g);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 24).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }));
   ring.visible = false; scene.add(ring);
-  return { g, ring, start: Math.random() * 4 };
+  return { g, ring, parts, yaw: 0, start: Math.random() * 4 };
 });
 function jumpFish(t) {
   const p = camera.position;
@@ -268,16 +302,27 @@ function jumpFish(t) {
       f.x = q ? q.x + Math.random() * 8 - 4 : side * (158 + Math.random() * 25);
       f.z = q ? q.z + Math.random() * 5 - 2.5 : p.z + Math.random() * 90 - 45;
       f.y = q ? 0.1 : -1.5;
+      f.yaw = Math.random() * Math.PI * 2;
       continue;
     }
     if (age < 0) { f.g.visible = f.ring.visible = false; continue; }
     const k = age / 1.1;
     f.g.visible = k < 1;
-    f.g.position.set(f.x, f.y + Math.sin(k * Math.PI) * 2.2, f.z + k * 2 - 1);
-    f.g.rotation.x = (k - 0.5) * 2;
+    const sx = Math.sin(f.yaw), sz = Math.cos(f.yaw), d = k * 3.6 - 1.8;
+    f.g.position.set(f.x + sx * d, f.y + Math.sin(k * Math.PI) * 2.4 - 0.2, f.z + sz * d);
+    f.g.rotation.y = f.yaw;
+    f.g.rotation.x = -Math.atan(Math.cos(k * Math.PI) * 2.1); // nose up, then dive
+    if (f.g.visible) for (const { geo, base } of f.parts) { // bend the body and swish the tail
+      const a = geo.attributes.position;
+      for (let i = 0; i < a.count; i++) {
+        const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2];
+        a.setXYZ(i, x + Math.sin(t * 16 + z * 3) * 0.2 * Math.max(0, 0.3 - z), y - z * z * 0.28 * Math.sin(k * Math.PI), z);
+      }
+      a.needsUpdate = true;
+    }
     const r = k < 1 ? age : age - 1.1; // ripple at take-off and landing
     f.ring.visible = r < 1;
-    f.ring.position.set(f.x, f.y + 0.05, f.z + (k < 1 ? -1 : 1));
+    f.ring.position.set(f.x + sx * (k < 1 ? -1.8 : 1.8), f.y + 0.05, f.z + sz * (k < 1 ? -1.8 : 1.8));
     f.ring.scale.setScalar(0.5 + r * 2.5); f.ring.material.opacity = Math.max(0, 1 - r);
   }
 }

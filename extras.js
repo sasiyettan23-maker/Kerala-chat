@@ -562,16 +562,35 @@ const box = (g, w, h, d, c, x, y, z) => {
 const eye = new THREE.MeshBasicMaterial({ color: '#4ff3ff' });
 function santa() {
   const g = new THREE.Group(), legs = [], arms = [];
-  box(g, .9, .9, .6, '#d62828', 0, 1.15, 0); box(g, .94, .14, .64, '#1b1b1b', 0, .9, 0); box(g, .18, .16, .05, '#ffd23f', 0, .9, .34);
-  box(g, .75, .6, .6, '#cfd6dd', 0, 1.95, 0);                                   // metal head
-  for (const x of [-.18, .18]) box(g, .15, .12, .05, '#111111', x, 2.02, .31).material = eye;
-  box(g, .65, .28, .12, '#ffffff', 0, 1.73, .33); box(g, .82, .14, .68, '#ffffff', 0, 2.28, 0);
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(.4, .7, 10), mat('#d62828')); hat.position.set(0, 2.68, 0); hat.rotation.z = -.25; g.add(hat);
-  box(g, .18, .18, .18, '#ffffff', .1, 3, 0); box(g, .6, .7, .45, '#8a5a2e', 0, 1.3, -.5); // gift sack
-  for (const s of [-1, 1]) {
-    for (const [list, x, y, len, c] of [[legs, .22, .7, .7, '#8d949c'], [arms, .57, 1.5, .65, '#d62828']]) {
-      const j = new THREE.Group(); j.position.set(s * x, y, 0); g.add(j); list.push(j);
-      box(j, .2, len, .24, c, 0, -len / 2, 0); box(j, .26, .16, .34, '#1b1b1b', 0, -len, .04);
+  const s = (c, rx, ry, rz, px, py, pz, to = g) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mat(c)); m.scale.set(rx, ry, rz); m.position.set(px, py, pz); to.add(m); return m;
+  };
+  const tube = (c, top, bottom, h, py, to = g) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, h, 18), mat(c)); m.position.y = py; to.add(m); return m;
+  };
+  const red = '#b3121d', white = '#f7f5ef', skin = '#e8b08d', black = '#17130f';
+  s(red, .55, .62, .47, 0, 1.22, 0); tube(red, .46, .6, .5, .92); tube(white, .61, .62, .12, .7);
+  tube(black, .555, .57, .13, 1.05); box(g, .2, .17, .05, '#d9a520', 0, 1.05, .57);
+  box(g, .1, .55, .04, white, 0, 1.38, .46);
+  s(skin, .32, .34, .31, 0, 2.03, 0); s('#d98f78', .075, .07, .09, 0, 2.03, .32);
+  for (const k of [-1, 1]) {
+    s('#ffffff', .055, .038, .03, k * .11, 2.11, .28); s('#24435c', .025, .027, .02, k * .11, 2.11, .307);
+    s(white, .09, .03, .04, k * .12, 2.18, .28).rotation.z = -k * .15;
+    s('#dd8a7a', .065, .045, .025, k * .18, 1.99, .26);
+    s(white, .17, .07, .07, k * .12, 1.93, .31).rotation.z = -k * .25;
+    s(white, .11, .25, .17, k * .29, 1.93, -.02);
+  }
+  for (const [px, py, pz, r] of [[0, 1.73, .29, .2], [-.18, 1.82, .24, .15], [.18, 1.82, .24, .15], [-.1, 1.62, .36, .14], [.1, 1.62, .36, .14], [0, 1.5, .4, .12]]) s(white, r, r, r * .8, px, py, pz);
+  s(white, .3, .28, .18, 0, 1.98, -.2);
+  tube(white, .35, .35, .13, 2.29);
+  tube(red, .17, .33, .36, 2.5); const tip = tube(red, .05, .17, .36, 2.76); tip.position.x = .1; tip.rotation.z = -.6;
+  s(white, .11, .11, .11, .24, 2.89, 0);
+  s('#7a5230', .36, .46, .3, 0, 1.4, -.62);
+  for (const k of [-1, 1]) {
+    for (const [list, px, py] of [[legs, .22, .72], [arms, .55, 1.55]]) {
+      const j = new THREE.Group(); j.position.set(k * px, py, 0); g.add(j); list.push(j);
+      if (list === legs) { tube(red, .17, .15, .4, -.2, j); tube(black, .15, .16, .32, -.52, j); s(black, .17, .11, .26, 0, -.66, .08, j); }
+      else { tube(red, .16, .12, .58, -.28, j); tube(white, .14, .14, .1, -.55, j); s(black, .12, .13, .12, 0, -.68, 0, j); }
     }
   }
   const hi = label('🎅 Happy Christmas & New Year!', .65); hi.position.y = 3.6; hi.visible = false; g.add(hi);
@@ -593,12 +612,6 @@ let last = performance.now();
     if (!s.g.visible) continue;
     const greet = dist < 5;
     s.hi.visible = greet;
-    if (greet && !s.said && window.speechSynthesis) { // say it aloud once each visit
-      const u = new SpeechSynthesisUtterance('Ho ho ho! Happy Christmas! Happy New Year!');
-      u.lang = 'en-IN'; u.pitch = 0.6; u.rate = 0.9;
-      speechSynthesis.cancel(); speechSynthesis.speak(u);
-    }
-    s.said = greet;
     if (greet) {                       // stop, face you and wave
       q.y = 0; s.g.rotation.y = Math.atan2(p.x - q.x, p.z - q.z);
       s.legs.forEach(l => l.rotation.x = 0); s.arms[0].rotation.set(0, 0, 0);
@@ -690,3 +703,28 @@ let next = 0;
   button.hidden = close < 0;
 })();
 })();
+
+// ---------- Swimming: sea and water places ----------
+const dryAnimate = animateAvatar;
+animateAvatar = (g, t, moving, dt) => {
+  dryAnimate(g, t, moving, dt);
+  const u = g.userData, p = g.position;
+  const sea = Math.abs(p.x) > 151;
+  const pool = !sea && pools.some(q => Math.abs(q.x - p.x) < 6 && Math.abs(q.z - p.z) < 4.5);
+  if ((sea || pool) && !u.type && p.y < 0.3) {
+    const top = sea ? -1.6 : 0.1;
+    u.swim = true; u.body.visible = true;
+    u.tag.position.y = top + 2.2;
+    u.body.rotation.x = moving ? 1.35 : 0;
+    u.body.position.set(0, top + (moving ? -0.25 : -1.3) + Math.sin(t * 3) * 0.07, moving ? -0.9 : 0);
+    if (moving) { // freestyle strokes and flutter kick
+      u.left.rotation.x = -t * 6; u.right.rotation.x = -t * 6 + Math.PI;
+      u.legL.rotation.x = Math.sin(t * 12) * 0.4; u.legR.rotation.x = -u.legL.rotation.x;
+    } else { // treading water
+      u.left.rotation.z = -1.3 - Math.sin(t * 3) * 0.3; u.right.rotation.z = -u.left.rotation.z;
+      u.legL.rotation.x = Math.sin(t * 4) * 0.35; u.legR.rotation.x = -u.legL.rotation.x;
+    }
+  } else if (u.swim) {
+    u.swim = false; u.body.position.z = 0; u.tag.position.y = 2.6;
+  }
+};

@@ -29,3 +29,6 @@ header #me{flex:1} header img{width:28px;border-radius:50%} header button{font-s
 body,button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 input{-webkit-user-select:text;user-select:text}
 #actions button{touch-action:none}
+
+.swatch{width:34px!important;height:34px!important;min-width:34px!important;padding:0!important;border-radius:50%!important;flex:none}
+.swatch.on{box-shadow:0 0 0 3px #ffd96a}

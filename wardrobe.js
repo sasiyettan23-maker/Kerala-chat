@@ -1,11 +1,12 @@
 // Profile button and wardrobe
-const COLORS = ['#e4572e', '#c1121f', '#e9a319', '#2f8f3a', '#1d6fb8', '#7b2d8b', '#e85d9e', '#222222', '#fff8e7'];
+const COLORS = ['#e4572e', '#c1121f', '#e9a319', '#2f8f3a', '#1d6fb8', '#7b2d8b', '#e85d9e', '#222222', '#fff8e7', '#00a6a6', '#8b1e3f', '#0b3d91', '#ff7b00', '#9ad14b', '#8a5a2e', '#9aa0a6'];
 const ITEMS = [
-  ['shirt', 'Shirt colour', COLORS],
-  ['bottom', 'Wear', [['mundu', 'Mundu'], ['pants', 'Pants']]],
-  ['bottomColor', 'Mundu / pants colour', COLORS],
-  ['head', 'Head', [['none', 'Nothing'], ['cap', 'Cap'], ['band', 'Headband'], ['jasmine', 'Mullapoo']]],
-  ['headColor', 'Cap / headband colour', COLORS],
+  ['top', 'Top', [['shirt', 'Shirt'], ['kurta', 'Kurta'], ['jacket', 'Jacket'], ['stripes', 'Stripes']]],
+  ['shirt', 'Top colour', COLORS],
+  ['bottom', 'Wear', [['mundu', 'Mundu'], ['pants', 'Pants'], ['lungi', 'Lungi'], ['shorts', 'Shorts'], ['saree', 'Saree']]],
+  ['bottomColor', 'Bottom colour', COLORS],
+  ['head', 'Head', [['none', 'Nothing'], ['cap', 'Cap'], ['band', 'Headband'], ['jasmine', 'Mullapoo'], ['hat', 'Hat'], ['turban', 'Turban']]],
+  ['headColor', 'Head item colour', COLORS],
   ['glasses', 'Glasses', [['none', 'None'], ['specs', 'Specs'], ['shades', 'Sunglasses']]],
   ['guitar', 'Guitar', [[false, 'No'], [true, 'Yes']]]
 ];
@@ -18,7 +19,7 @@ function changeStyle(key, value) {
   drawWardrobe();
 }
 function drawWardrobe() {
-  const now = lookOf(me), top = $('wardrobe').scrollTop;
+  const now = { top: 'shirt', ...lookOf(me) }, top = $('wardrobe').scrollTop;
   $('options').replaceChildren(...ITEMS.map(([key, title, choices]) => {
     const row = document.createElement('div'); row.className = 'row';
     row.append(Object.assign(document.createElement('b'), { textContent: title }));

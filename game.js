@@ -27,24 +27,27 @@ const keys = {};
 $('google').onclick = async () => {
   try {
     const provider = new firebase.auth.GoogleAuthProvider();
-    await firebase.auth().signInWithPopup(provider);
+    const result = await firebase.auth().signInWithPopup(provider);
+    enter(result.user);
   } catch (e) {
-    alert('Google sign-in failed: ' + e.message);
+    alert('Google sign-in failed: ' + (e.code || '') + ' ' + e.message);
   }
 };
+
+function enter(user) {
+  if (!user || joined) return;
+  if (user.photoURL) {
+    $('pic').src = user.photoURL;
+    $('pic').hidden = false;
+  }
+  start(user.displayName || 'Friend');
+}
 
 // Starts the game after a new login, and also when a saved login is found.
 // Waits for 'load' so that all the other game files are ready.
 window.addEventListener('load', () => {
   firebase.auth().onAuthStateChanged(user => {
-    if (!user || joined) return;
-
-    if (user.photoURL) {
-      $('pic').src = user.photoURL;
-      $('pic').hidden = false;
-    }
-
-    start(user.displayName || 'Friend');
+    enter(user);
   });
 });
 
@@ -554,7 +557,8 @@ let sent = 0, last = '';
       const dz =
         (-x * Math.sin(yaw) - f * Math.cos(yaw)) * 7 * dt;
 
-      pos.x = Math.min(140, Math.max(-140, pos.x + dx));
+      const edge = me.ride && me.ride.type !== 'heli' ? 140 : 190;
+      pos.x = Math.min(edge, Math.max(-edge, pos.x + dx));
       pos.z = Math.min(440, Math.max(-505, pos.z + dz));
 
       avatar.rotation.y = Math.atan2(dx, dz);

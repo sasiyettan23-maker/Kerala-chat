@@ -17,7 +17,7 @@ const num = v => Number.isFinite(v) ? v : 0;
 function cleanLook(l) {
   if (!l || typeof l !== 'object') return undefined;
   const out = { guitar: !!l.guitar };
-  for (const k of ['bottom', 'bottomColor', 'shirt', 'head', 'headColor', 'glasses'])
+  for (const k of ['top', 'bottom', 'bottomColor', 'shirt', 'head', 'headColor', 'glasses'])
     if (l[k] !== undefined) out[k] = str(l[k], 10);
   return out;
 }
