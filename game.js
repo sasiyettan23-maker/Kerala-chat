@@ -27,7 +27,7 @@ const keys = {};
 $('google').onclick = async () => {
   try {
     const provider = new firebase.auth.GoogleAuthProvider();
-    const result = await firebase.auth().signWithRedirect(provider);
+    const result = await firebase.auth().getRedirectResult()(provider);
     enter(result.user);
   } catch (e) {
     alert('Google sign-in failed: ' + (e.code || '') + ' ' + e.message);
