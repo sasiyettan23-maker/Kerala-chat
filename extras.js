@@ -5,7 +5,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // ---------- Vehicles: turning radius + camera behind ----------
 //            top speed, turning radius
-const CAR = { cycle: [11, 2.5], scooter: [15, 3], auto: [14, 3.2], bike: [19, 3.5], car: [21, 6], heli: [28, 8] };
+const CAR = { cycle: [16, 2.5], scooter: [23, 3], auto: [21, 3.2], bike: [30, 3.5], car: [33, 6], heli: [40, 8] };
 Object.keys(SPEED).forEach(k => SPEED[k] = 1);
 let drive = null;
 const before = animateAvatar;
@@ -16,8 +16,8 @@ animateAvatar = (g, t, moving, dt) => {
   if (!type) { drive = null; return; }
   if (!drive || Math.hypot(p.x - drive.x, p.z - drive.z) > 2) drive = { x: p.x, z: p.z, h: g.rotation.y, v: 0 };
   const key = (a, b) => keys[a] || keys[b] ? 1 : 0;
-  const steer = clamp(joy.x + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'), -1, 1);
-  const gas = clamp(joy.y + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown'), -1, 1);
+  const steer = clamp(joy.x * stickMag + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'), -1, 1);
+  const gas = clamp(joy.y * stickMag + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown'), -1, 1);
   const [max, radius] = CAR[type];
   drive.v += (gas * max * (gas < 0 ? 0.35 : 1) - drive.v) * Math.min(1, dt * 1.6);
   let turn = drive.v / radius * steer;
@@ -283,4 +283,71 @@ $('mapBtn').onclick = () => {
   if (busy.length) { head('🔥 തിരക്കുള്ള സ്ഥലങ്ങൾ'); busy.forEach(x => row(...x)); }
   DISTRICTS.forEach((d, i) => { head(`${String(i + 1).padStart(2, '0')} ${d.ml}`); d.places.forEach(p => row(d, p)); });
 };
+})();
+
+// ---------- Stick speed, smaller cards with close buttons ----------
+var stickMag = 1;
+(() => {
+let touch = null;
+addEventListener('pointerdown', e => { if (e.target.closest?.('#joy')) touch = e.pointerId; }, true);
+addEventListener('pointermove', e => {
+  const back = document.querySelector('#joy .back');
+  if (e.pointerId !== touch || !back) return;
+  const r = back.getBoundingClientRect();
+  stickMag = Math.min(1, Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) / (r.width / 2));
+}, true);
+const end = e => { if (e.pointerId === touch) { touch = null; stickMag = 1; } };
+addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);
+
+let prev = null;
+const before = animateAvatar;
+animateAvatar = (g, t, moving, dt) => {
+  if (g === avatar) {
+    const p = g.position;
+    if (prev && !me.ride) {
+      const dx = p.x - prev.x, dz = p.z - prev.z, len = Math.hypot(dx, dz);
+      if (len > 0.001 && len < 1) { // a gentle push walks, a full push runs
+        const speed = 2.5 + stickMag * stickMag * 10.5;
+        p.x = Math.min(88, Math.max(-88, prev.x + dx / len * speed * dt));
+        p.z = Math.min(425, Math.max(-490, prev.z + dz / len * speed * dt));
+      }
+    }
+    prev = { x: p.x, z: p.z };
+  }
+  before(g, t, moving, dt);
+};
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+#start .card,#modal .card,#profile,#wardrobe,#emo,#panel{zoom:.8}
+.x{float:right;width:28px;height:28px;min-width:0;padding:0;margin:0 0 4px 6px;border:0;border-radius:50%;background:#e5484d;color:#fff;font-size:15px}</style>`);
+function cross(box, close) {
+  const b = document.createElement('button'); b.className = 'x'; b.textContent = '✕';
+  b.onclick = close || (() => box.hidden = true);
+  box.prepend(b); return b;
+}
+cross(document.querySelector('#modal .card'), () => $('modal').hidden = true);
+['profile', 'wardrobe', 'emo', 'panel'].forEach(id => cross($(id)));
+
+// the "drive this vehicle?" card
+let skipped = null;
+const no = floating('✕', 'bottom:285px;background:#e5484d;color:#fff;font-size:14px', () => skipped = near);
+goBtn.style.fontSize = '13px';
+setInterval(() => {
+  if (!near) skipped = null;
+  const off = near && near === skipped;
+  goBtn.style.display = off ? 'none' : '';
+  no.hidden = goBtn.hidden || off;
+}, 100);
+})();
+
+// ---------- Keep cards low so the character stays visible ----------
+(() => {
+document.head.insertAdjacentHTML('beforeend', `<style>
+#profile,#wardrobe,#emo,#panel{position:fixed!important;top:auto!important;bottom:8px!important;max-height:40vh;overflow:auto;z-index:6}
+#modal:not([hidden]){display:flex!important;align-items:flex-end!important;justify-content:center}
+#modal .card{max-height:48vh;overflow:auto;margin:0 0 8px}
+#list.places{max-height:32vh}</style>`);
+goBtn.style.bottom = '140px';
+const x = [...$('hud').children].find(b => b.textContent === '✕' && b.style.position === 'fixed');
+if (x) x.style.bottom = '180px';
 })();
