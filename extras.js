@@ -103,6 +103,7 @@ function animal(kind) { // chubby body, big head, big shiny eyes
   }
   scene.add(g); return { g, legs, head, tail, hen };
 }
+window.makeAnimal = animal;
 // each one lives in its own spot, spread over all districts, away from the road
 const animals = DISTRICTS.flatMap((d, i) => ['cow', 'goat', 'hen', 'goat', 'hen'].map((kind, k) => {
   const a = animal(kind), z = (i - 7) * 64 - 28 + k * 13 + rnd(-3, 3);
@@ -433,11 +434,13 @@ function cracker(x, z) {
   for (const s of [-.17, .17, 0]) add(g, new THREE.CylinderGeometry(.14, .14, .7, 10), '#d62828', s, .35, s ? 0 : .2);
   const spark = add(g, dot, gold, 0, 1, 0); spark.visible = false;
   add(g, new THREE.CylinderGeometry(.02, .02, .3, 5), '#333333', 0, .85, 0);
-  crackers.push({ g, spark, lit: 0, back: 0 });
+  const pet = window.makeAnimal(['goat', 'hen', 'cow'][crackers.length % 3]);
+  pet.g.position.set(x + 1.8, 0, z + 1); pet.g.rotation.y = -2;
+  crackers.push({ g, spark, pet, x, z, lit: 0, back: 0 });
 }
 DISTRICTS.forEach((d, i) => {
   const m = (i - 7) * 64, at = (side, dz) => [roadX(m + dz) + side, m + dz];
-  tree(...at(15, 10)); crib(...at(-15, 12)); cracker(...at(11, -8)); cracker(...at(-11, -8));
+  tree(...at(15, 10)); crib(...at(-15, 12)); [[11, -8], [-11, -8], [11, -2], [-11, 4], [12, 25]].forEach(([a, b]) => cracker(...at(a, b)));
 });
 
 let ctx;
@@ -449,7 +452,20 @@ function bang(vol) {
   const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; g.gain.value = vol;
   src.connect(g).connect(c.destination); src.start();
 }
-const bits = [];
+const bits = [], rockets = [];
+function moo(vol) { // nose snort, then a frightened cry
+  const c = audio(), t = c.currentTime, len = c.sampleRate * .35, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
+  const snort = c.createBufferSource(), sf = c.createBiquadFilter(), sg = c.createGain();
+  snort.buffer = buf; sf.type = 'bandpass'; sf.frequency.value = 900; sg.gain.value = vol;
+  snort.connect(sf).connect(sg).connect(c.destination); snort.start(t);
+  const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(130, t + .35);
+  o.frequency.linearRampToValueAtTime(260, t + .65); o.frequency.linearRampToValueAtTime(100, t + 1.7);
+  f.type = 'lowpass'; f.frequency.value = 800;
+  g.gain.setValueAtTime(.001, t + .35); g.gain.linearRampToValueAtTime(vol * .7, t + .55); g.gain.exponentialRampToValueAtTime(.001, t + 1.7);
+  o.connect(f).connect(g).connect(c.destination); o.start(t + .35); o.stop(t + 1.75);
+}
 function burst(x, y, z, color) {
   const pos = new Float32Array(240), vel = [];
   for (let i = 0; i < 80; i++) {
@@ -484,12 +500,34 @@ let last = performance.now();
       if (now > c.lit) {
         const { x, z } = c.g.position, far = dist(c.g);
         c.lit = 0; c.spark.visible = false; c.back = now + 20000;
-        burst(x, 1, z, '#ffb02e'); burst(x, 9, z, ['#ff3b8d', '#3fd0ff', '#6dff6d', '#ffe14d'][i % 4]);
-        if (far < 60) { bang(1 - far / 70); setTimeout(() => bang((1 - far / 70) * .8), 450); }
+        const rocket = new THREE.Mesh(dot, gold); rocket.position.set(x, 1, z); scene.add(rocket);
+        rockets.push({ rocket, age: 0, n: i });
+        if (far < 60) bang((1 - far / 70) * .5);
+        crackers.forEach(o => { if (Math.hypot(o.x - x, o.z - z) < 9) { o.scared = now + 3500; o.from = { x, z }; if (far < 40 && crackers.indexOf(o) % 3 === 2) setTimeout(() => moo(1 - far / 50), 500); } });
       }
     } else if (dist(c.g) < 3 && !me.ride) close = i;
   });
   fire.hidden = close < 0;
+  for (let k = rockets.length - 1; k >= 0; k--) {
+    const r = rockets[k], q = r.rocket.position; r.age += dt; q.y += dt * 9;
+    if (r.age < 1) continue;
+    const colors = ['#ff3b8d', '#3fd0ff', '#6dff6d', '#ffe14d', '#ff7b00', '#c77dff'];
+    [0, 2, 3].forEach(j => burst(q.x, q.y, q.z, colors[(r.n + j) % 6]));
+    const far = dist(r.rocket);
+    if (far < 70) { bang(1 - far / 80); setTimeout(() => bang((1 - far / 80) * .7), 350); }
+    scene.remove(r.rocket); rockets.splice(k, 1);
+  }
+  for (const c of crackers) { // frightened animals run, then walk home
+    const a = c.pet, q = a.g.position;
+    a.g.visible = Math.hypot(q.x - p.x, q.z - p.z) < 60;
+    const run = c.scared > now, hx = c.x + 1.8 - q.x, hz = c.z + 1 - q.z;
+    if (!run && Math.hypot(hx, hz) < .2) { a.legs.forEach(l => l.rotation.x = 0); q.y = 0; continue; }
+    const h = run ? Math.atan2(q.x - c.from.x, q.z - c.from.z) : Math.atan2(hx, hz), speed = run ? 6 : 1.2;
+    a.g.rotation.y = h; q.x += Math.sin(h) * speed * dt; q.z += Math.cos(h) * speed * dt;
+    const swing = Math.sin(now / (run ? 45 : 130)) * (run ? 1 : .5);
+    a.legs.forEach((l, k) => l.rotation.x = k === 0 || k === 3 ? swing : -swing);
+    q.y = run ? Math.abs(swing) * .35 : 0;
+  }
   for (let k = bits.length - 1; k >= 0; k--) {
     const b = bits[k], a = b.p.geometry.attributes.position; b.age += dt;
     b.vel.forEach((v, i) => { v.y -= 6 * dt; a.setXYZ(i, a.getX(i) + v.x * dt, a.getY(i) + v.y * dt, a.getZ(i) + v.z * dt); });
