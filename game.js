@@ -1,7 +1,6 @@
 
 // ===== FIREBASE CONFIGURATION =====
 const firebaseConfig = {
-const firebaseConfig = {
   apiKey: "AIzaSyCp9md4v1SKr96wVIcQYQMLRTu_X6h8wE4",
   authDomain: "kerala-chat-1a139.firebaseapp.com",
   databaseURL: "https://kerala-chat-1a139.firebaseio.com",
