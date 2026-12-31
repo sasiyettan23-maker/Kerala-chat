@@ -453,6 +453,23 @@ function bang(vol) {
   src.connect(g).connect(c.destination); src.start();
 }
 const bits = [], rockets = [];
+function cry(freqs, start, len, vol, shake, filter) { // one animal call
+  const c = audio(), t = c.currentTime + start, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(freqs[0], t);
+  freqs.slice(1).forEach((v, i) => o.frequency.linearRampToValueAtTime(v, t + len * (i + 1) / (freqs.length - 1)));
+  f.type = 'bandpass'; f.frequency.value = filter; f.Q.value = 1.5;
+  g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(vol, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + len);
+  if (shake) { // the goat's trembling voice
+    const l = c.createOscillator(), depth = c.createGain(); l.frequency.value = shake; depth.gain.value = 35;
+    l.connect(depth).connect(o.frequency); l.start(t); l.stop(t + len);
+  }
+  o.connect(f).connect(g).connect(c.destination); o.start(t); o.stop(t + len);
+}
+const baa = vol => [0, .9].forEach(at => cry([420, 470, 360], at, .7, vol, 9, 1100));
+function cluck(vol) { // kok kok kok ko-kkaaa
+  [0, .18, .36, .54].forEach(at => cry([520, 760, 380], at, .1, vol, 0, 1400));
+  cry([600, 1050, 900, 600], .75, .5, vol, 0, 1600);
+}
 function moo(vol) { // nose snort, then a frightened cry
   const c = audio(), t = c.currentTime, len = c.sampleRate * .35, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
@@ -503,7 +520,7 @@ let last = performance.now();
         const rocket = new THREE.Mesh(dot, gold); rocket.position.set(x, 1, z); scene.add(rocket);
         rockets.push({ rocket, age: 0, n: i });
         if (far < 60) bang((1 - far / 70) * .5);
-        crackers.forEach(o => { if (Math.hypot(o.x - x, o.z - z) < 9) { o.scared = now + 3500; o.from = { x, z }; if (far < 40 && crackers.indexOf(o) % 3 === 2) setTimeout(() => moo(1 - far / 50), 500); } });
+        crackers.forEach(o => { if (Math.hypot(o.x - x, o.z - z) < 9) { o.scared = now + 3500; o.from = { x, z }; const n = crackers.indexOf(o); if (far < 40) setTimeout(() => [baa, cluck, moo][n % 3](1 - far / 50), 500 + Math.random() * 500); } });
       }
     } else if (dist(c.g) < 3 && !me.ride) close = i;
   });
