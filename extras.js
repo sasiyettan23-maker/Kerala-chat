@@ -713,7 +713,7 @@ animateAvatar = (g, t, moving, dt) => {
   const sea = Math.abs(p.x) > 151;
   const pool = !sea && pools.some(q => Math.abs(q.x - p.x) < 6 && Math.abs(q.z - p.z) < 4.5);
   if ((sea || pool) && !u.type && p.y < 0.3) {
-    const top = sea ? -1.6 : 0.1;
+    const top = (sea ? -1.6 : 0.1) / g.scale.y; // water level, for any character size
     u.swim = true; u.body.visible = true;
     u.tag.position.y = top + 2.2;
     u.body.rotation.x = moving ? 1.35 : 0;

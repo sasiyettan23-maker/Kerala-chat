@@ -58,6 +58,16 @@ for (const type of ['car', 'auto', 'scooter', 'bike', 'cycle', 'heli']) {
   };
 }
 
+// Bigger characters and vehicles (change SIZE to make them bigger or smaller)
+const SIZE = 1.3;
+const smallAvatar = makeAvatar;
+makeAvatar = p => { const g = smallAvatar(p); g.scale.setScalar(SIZE); return g; }; // ridden vehicles grow with it
+const build = Object.assign({}, BUILD);
+for (const type in build) BUILD[type] = (g, c, w, u) => {
+  build[type](g, c, w, u);
+  if (g.parent === scene) g.scale.setScalar(SIZE); // parked vehicles
+};
+
 // Benches, boats and the tea stall
 const meshes = scene.children.filter(o => o.isMesh);
 const isBox = (o, w, h, d) => {
