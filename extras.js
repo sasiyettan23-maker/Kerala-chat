@@ -624,3 +624,69 @@ let last = performance.now();
   }
 })();
 })();
+
+// ---------- Mala padakkam: a long string that bursts for 30 seconds ----------
+(() => {
+const N = 150, BURN = 30, dummy = new THREE.Object3D();
+const tube = new THREE.CylinderGeometry(.06, .06, .42, 6); tube.rotateZ(Math.PI / 2);
+const red = mat('#e8202a');
+const flash = new THREE.SphereGeometry(.35, 8, 6), fire = new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: .85 });
+function spot(x0, z0, i) { // a wavy tail leading into a coil
+  if (i < 60) return [x0 + Math.sin(i / 9) * .7, .08, z0 + i * .09, Math.sin(i / 9) * -.6];
+  const k = i - 60, a = k * .33, r = 1.1 - k * .008;
+  return [x0 + Math.sin(a) * r, .08 + Math.floor(k / 30) * .11, z0 + 6.4 + Math.cos(a) * r, a + Math.PI / 2];
+}
+function draw(s, from) {
+  for (let i = 0; i < N; i++) {
+    const [x, y, z, turn] = spot(s.x, s.z, i);
+    dummy.position.set(x, y, z); dummy.rotation.y = turn; dummy.scale.setScalar(i < from ? 0 : 1);
+    dummy.updateMatrix(); s.mesh.setMatrixAt(i, dummy.matrix);
+  }
+  s.mesh.instanceMatrix.needsUpdate = true;
+}
+const strings = DISTRICTS.map((d, i) => {
+  const z = (i - 7) * 64 + 2, x = roadX(z + 3) + 9;
+  const mesh = new THREE.InstancedMesh(tube, red, N); mesh.frustumCulled = false; scene.add(mesh);
+  const spark = new THREE.Mesh(flash, fire); spark.visible = false; scene.add(spark);
+  const s = { x, z, mesh, spark, start: 0, done: 0, gone: 0 }; draw(s, 0); return s;
+});
+let ctx, noise;
+function pop(vol) {
+  if (!ctx) {
+    ctx = new AudioContext(); noise = ctx.createBuffer(1, ctx.sampleRate * .15, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 5);
+  }
+  ctx.resume();
+  const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = noise; src.playbackRate.value = .7 + Math.random() * .7;
+  g.gain.value = vol; src.connect(g).connect(ctx.destination); src.start();
+}
+const light = n => { const s = strings[n]; if (s && !s.start && !s.gone) s.start = performance.now(); };
+let close = -1;
+const button = floating('🧨 മാലപ്പടക്കം കത്തിക്കൂ', 'bottom:320px;background:#c1121f;color:#fff;font-size:13px', () => {
+  if (close < 0) return;
+  pop(.01); light(close); socket.emit('act', { kind: 'mala', name: String(close) });
+});
+socket.on('act', m => { if (m.kind === 'mala') light(+m.name); });
+let next = 0;
+(function burn() {
+  requestAnimationFrame(burn);
+  if (!avatar) return;
+  const p = avatar.position, now = performance.now();
+  close = -1;
+  strings.forEach((s, n) => {
+    const far = Math.hypot(s.x - p.x, s.z + 3 - p.z);
+    s.mesh.visible = far < 70;
+    if (s.gone) { if (now > s.gone) { s.gone = 0; draw(s, 0); } return; }
+    if (!s.start) { if (!me.ride && Math.hypot(s.x - p.x, s.z - p.z) < 3) close = n; return; }
+    const at = Math.floor((now - s.start) / 1000 / BURN * N);
+    if (at >= N) { s.start = 0; s.done = 0; s.spark.visible = false; s.gone = now + 20000; draw(s, N); return; }
+    if (at !== s.done) { s.done = at; draw(s, at); }
+    const [x, y, z] = spot(s.x, s.z, at);
+    s.spark.visible = true; s.spark.position.set(x + (Math.random() - .5) * .5, y + Math.random() * .6, z + (Math.random() - .5) * .5);
+    s.spark.scale.setScalar(.4 + Math.random() * 1.4);
+    if (far < 60 && now > next) { pop((1 - far / 65) * (.5 + Math.random() * .5)); next = now + 40 + Math.random() * 110; }
+  });
+  button.hidden = close < 0;
+})();
+})();
