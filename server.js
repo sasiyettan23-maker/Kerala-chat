@@ -4,11 +4,13 @@ const server = require('http').createServer(app);
 const io = require('socket.io')(server);
 // Game files sit next to server.js. Only these are sent to players.
 const path = require('path');
-for (const f of ['index.html', 'style.css', 'world.js', 'game.js', 'wardrobe.js', 'vehicles.js', 'extras.js', 'models.js'])
+const crypto = require('crypto');
+for (const f of ['index.html', 'style.css', 'world.js', 'game.js', 'wardrobe.js', 'vehicles.js', 'extras.js', 'models.js', 'friends.js'])
   app.get(f === 'index.html' ? ['/', '/index.html'] : '/' + f, (req, res) => res.sendFile(path.join(__dirname, f)));
 
 const players = {};
-const friends = {}; // ഓരോ സോക്കറ്റ് ഐഡിയുടെയും ഫ്രണ്ട് ലിസ്റ്റ് സൂക്ഷിക്കാൻ
+const tags = {};  // സോക്കറ്റ് ഐഡി -> കളിക്കാരൻ്റെ സ്ഥിരം ഐഡി
+const asked = {}; // ആർക്ക് ആരുടെ റിക്വസ്റ്റ് വന്നു
 
 const str = (v, n) => String(v ?? '').slice(0, n);
 const num = v => Number.isFinite(v) ? v : 0;
@@ -39,8 +41,6 @@ io.on('connection', socket => {
       drop: cleanDrop(d?.drop), 
       x: 0, y: 0, z: 6, r: 0, peer: null 
     };
-    friends[socket.id] = new Set(); // പുതിയ കളിക്കാരന് ഒഴിഞ്ഞ ഫ്രണ്ട് ലിസ്റ്റ് ഉണ്ടാക്കുന്നു
-    
     socket.emit('players', Object.values(players));
     socket.broadcast.emit('joined', p);
     io.emit('count', Object.keys(players).length);
@@ -76,49 +76,59 @@ io.on('connection', socket => {
   socket.on('wave', () => socket.broadcast.emit('wave', socket.id));
   socket.on('act', a => players[socket.id] && socket.broadcast.emit('act', { id: socket.id, kind: str(a?.kind, 6), name: str(a?.name, 10), target: str(a?.target, 40) }));
 
-  // --- ഫ്രണ്ട് ലിസ്റ്റ് ഇവന്റുകൾ (Friends List Events) ---
-  
-  // 1. ഫ്രണ്ട് റിക്വസ്റ്റ് അയക്കാൻ
-  socket.on('friend_request', targetId => {
-    const from = players[socket.id];
-    if (!from || !players[targetId] || socket.id === targetId) return;
-    io.to(targetId).emit('friend_request', { fromId: socket.id, fromName: from.name });
+  // --- ഫ്രണ്ട്സ് ---
+  const reply = (cb, v) => typeof cb === 'function' && cb(v);
+  const toTag = (tag, event, data) => {
+    for (const id in tags) if (tags[id] === tag) io.to(id).emit(event, data);
+  };
+
+  // ഓരോ കളിക്കാരനും സ്ഥിരമായ ഒരു ചെറിയ ഐഡി
+  socket.on('hello', (key, cb) => {
+    if (!players[socket.id]) return;
+    tags[socket.id] = crypto.createHash('sha256').update(str(key, 128)).digest('hex').slice(0, 8);
+    reply(cb, tags[socket.id]);
   });
 
-  // 2. ഫ്രണ്ട് റിക്വസ്റ്റ് സ്വീകരിക്കാൻ
-  socket.on('friend_accept', requesterId => {
-    const me = players[socket.id];
-    const reqPlayer = players[requesterId];
-    if (!me || !reqPlayer) return;
-
-    friends[socket.id].add(requesterId);
-    friends[requesterId].add(socket.id);
-
-    // ഇരുവരെയും വിവരം അറിയിക്കുന്നു
-    socket.emit('friend_added', { id: requesterId, name: reqPlayer.name, district: reqPlayer.district });
-    io.to(requesterId).emit('friend_added', { id: socket.id, name: me.name, district: me.district });
+  socket.on('friend_search', (q, cb) => {
+    q = str(q, 20).trim().toLowerCase().replace(/^#/, '');
+    if (!q) return reply(cb, []);
+    const found = Object.values(players)
+      .filter(p => tags[p.id] && tags[p.id] !== tags[socket.id] &&
+        (p.name.toLowerCase().includes(q) || tags[p.id].startsWith(q)))
+      .slice(0, 20)
+      .map(p => ({ tag: tags[p.id], name: p.name }));
+    reply(cb, found);
   });
 
-  // 3. ഫ്രണ്ട് ലിസ്റ്റിൽ നിന്ന് ഒഴിവാക്കാൻ
-  socket.on('friend_remove', targetId => {
-    if (friends[socket.id]) friends[socket.id].delete(targetId);
-    if (friends[targetId]) friends[targetId].delete(socket.id);
-    
-    socket.emit('friend_removed', targetId);
-    if (players[targetId]) io.to(targetId).emit('friend_removed', socket.id);
+  socket.on('friend_request', tag => {
+    const mine = tags[socket.id];
+    if (!mine || !players[socket.id] || tag === mine) return;
+    (asked[tag] ||= new Set()).add(mine);
+    toTag(tag, 'friend_request', { tag: mine, name: players[socket.id].name });
+  });
+
+  socket.on('friend_accept', tag => {
+    const mine = tags[socket.id];
+    if (!mine || !asked[mine]?.has(tag)) return;
+    const other = Object.keys(tags).find(id => tags[id] === tag);
+    if (!other) return;
+    asked[mine].delete(tag);
+    socket.emit('friend_added', { tag, name: players[other].name });
+    toTag(tag, 'friend_added', { tag: mine, name: players[socket.id].name });
+  });
+
+  socket.on('friend_remove', tag => tags[socket.id] && toTag(tag, 'friend_removed', tags[socket.id]));
+
+  socket.on('friend_status', (list, cb) => {
+    const out = {};
+    const want = new Set(Array.isArray(list) ? list.slice(0, 200) : []);
+    for (const id in tags) if (want.has(tags[id])) out[tags[id]] = { sid: id, name: players[id].name };
+    reply(cb, out);
   });
 
   // 4. കളിക്കാരൻ ഇറങ്ങുമ്പോൾ
   socket.on('disconnect', () => {
-    // മറ്റുള്ളവരുടെ ഫ്രണ്ട് ലിസ്റ്റിൽ നിന്ന് ഒഴിവാക്കാൻ അറിയിക്കുന്നു
-    if (friends[socket.id]) {
-      for (const fid of friends[socket.id]) {
-        if (friends[fid]) friends[fid].delete(socket.id);
-        io.to(fid).emit('friend_removed', socket.id);
-      }
-      delete friends[socket.id];
-    }
-
+    delete tags[socket.id];
     delete players[socket.id];
     io.emit('left', socket.id);
     io.emit('count', Object.keys(players).length);
