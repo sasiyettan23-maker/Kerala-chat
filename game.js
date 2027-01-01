@@ -405,23 +405,23 @@ function listButton(text, action) {
 }
 
 function showDistricts() {
-  $('mapTitle').textContent = 'ജില്ലകൾ';
+  $('mapTitle').textContent = 'Districts';
   $('list').replaceChildren();
 
   DISTRICTS.forEach(d => {
-    listButton(d.ml, () => showPlaces(d));
+    listButton(d.name, () => showPlaces(d));
   });
 }
 
 function showPlaces(d) {
-  $('mapTitle').textContent = d.ml;
+  $('mapTitle').textContent = d.name;
   $('list').replaceChildren();
 
   d.places.forEach(p => {
-    listButton(p.ml, () => teleport(d, p));
+    listButton(p.name, () => teleport(d, p));
   });
 
-  listButton('⬅ തിരികെ', showDistricts);
+  listButton('⬅ Back', showDistricts);
 }
 
 function teleport(d, p) {

@@ -10,15 +10,15 @@
   const sent = new Set();   // അയച്ച റിക്വസ്റ്റുകൾ
 
   const make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
-  const btn = make('button', { className: 'glass', textContent: '👥 ഫ്രണ്ട്സ്' });
+  const btn = make('button', { className: 'glass', textContent: '👥' });
   $('actions').prepend(btn);
 
   const box = make('div', { className: 'glass sheet', hidden: true });
   box.style.maxHeight = '70vh';
   const title = make('b');
-  const search = make('input', { placeholder: '🔍 പേര് അല്ലെങ്കിൽ ഐഡി', maxLength: 20 });
+  const search = make('input', { placeholder: '🔍 Name or ID', maxLength: 20 });
   const results = make('div'), asks = make('div'), mine = make('div');
-  const close = make('button', { textContent: 'അടയ്ക്കുക' });
+  const close = make('button', { textContent: 'Close' });
   box.append(title, search, results, asks, mine, close);
   $('hud').append(box);
 
@@ -35,25 +35,25 @@
 
   function draw() {
     const n = Object.keys(requests).length;
-    btn.textContent = '👥 ഫ്രണ്ട്സ്' + (n ? ` (${n})` : '');
-    title.textContent = 'എൻ്റെ ഐഡി: ' + (myTag || '...');
+    btn.textContent = '👥' + (n || '');
+    title.textContent = 'My ID: ' + (myTag || '...');
 
     asks.replaceChildren();
-    if (n) head(asks, 'റിക്വസ്റ്റുകൾ');
+    if (n) head(asks, 'Requests');
     for (const [tag, name] of Object.entries(requests))
       row(asks, `${name} #${tag}`,
         ['✔', () => { socket.emit('friend_accept', tag); delete requests[tag]; draw(); }],
         ['✖', () => { delete requests[tag]; draw(); }]);
 
     mine.replaceChildren();
-    head(mine, 'എൻ്റെ ഫ്രണ്ട്സ്');
+    head(mine, 'My friends');
     const all = Object.entries(list);
-    if (!all.length) row(mine, 'ഇതുവരെ ആരുമില്ല');
+    if (!all.length) row(mine, 'No friends yet');
     for (const [tag, name] of all) {
       const on = online[tag];
-      const buttons = on ? [['പോകാം', () => goTo(on.sid)]] : [];
+      const buttons = on ? [['Go', () => goTo(on.sid)]] : [];
       buttons.push(['✖', e => {
-        if (e.target.textContent === '✖') { e.target.textContent = 'ഒഴിവാക്കണോ?'; return; }
+        if (e.target.textContent === '✖') { e.target.textContent = 'Remove?'; return; }
         socket.emit('friend_remove', tag);
         delete list[tag]; store(); draw();
       }]);
@@ -64,8 +64,9 @@
   function goTo(sid) {
     const o = others[sid];
     if (!o) return;
-    if (me.ride) return alert('ആദ്യം വണ്ടിയിൽ നിന്ന് ഇറങ്ങൂ.');
+    if (me.ride) return alert('Get off the vehicle first.');
     const x = o.p.x + 2, z = o.p.z;
+    window.teleportFx?.();
     avatar.position.set(x, 0, z);
     vy = 0;
     me.district = o.p.district;
@@ -81,12 +82,12 @@
     socket.emit('friend_search', q, found => {
       if (q !== search.value.trim()) return;
       results.replaceChildren();
-      head(results, 'സെർച്ച് ഫലം (ഓൺലൈനിൽ ഉള്ളവർ)');
-      if (!found.length) row(results, 'ആരെയും കണ്ടില്ല');
+      head(results, 'Results (online players)');
+      if (!found.length) row(results, 'No one found');
       for (const f of found) {
         const label = `${f.name} #${f.tag}`;
         if (list[f.tag]) row(results, label + ' ✔');
-        else if (sent.has(f.tag)) row(results, label + ' (അയച്ചു)');
+        else if (sent.has(f.tag)) row(results, label + ' (sent)');
         else row(results, label, ['Add Friend', () => {
           socket.emit('friend_request', f.tag); sent.add(f.tag); doSearch();
         }]);

@@ -127,15 +127,15 @@ const TOPS = {
 };
 const BOTTOMS = {
   boy: 'mundu:Mundu,lungi:Lungi,pants:Pants,jeans:Jeans,baggy:Baggy pant,cargo:Cargo,shorts:Shorts',
-  girl: 'davani:ദാവണി,setmundu:സെറ്റ് മുണ്ട്,saree:Saree,skirt:Short skirt,frock:Long skirt,leggings:Leggings,jeans:Jeans,baggy:Baggy pant'
+  girl: 'davani:Davani,setmundu:Set mundu,saree:Saree,skirt:Short skirt,frock:Long skirt,leggings:Leggings,jeans:Jeans,baggy:Baggy pant'
 };
 const list = s => s.split(',').map(x => x.split(':'));
 const choices = key => ITEMS.find(i => i[0] === key)[2];
-ITEMS.unshift(['gender', 'Character', list('boy:ആൺ,girl:പെൺ')]);
+ITEMS.unshift(['gender', 'Character', list('boy:Boy,girl:Girl')]);
 choices('head').push(['sidecap', 'Side cap'], ['backcap', 'Back cap']);
 ITEMS.push(['bag', 'Bag', list('none:None,backpack:Backpack,side:Side bag,hand:Hand bag')], ['bagColor', 'Bag colour', COLORS],
   ['hair', 'Hair style', list('short:Short,spiky:Spiky,curly:Curly,long:Long,pony:Ponytail,bun:Bun')],
-  ['moustache', 'മീശ', list('none:None,thin:Thin,thick:Thick,curled:Curled')], ['beard', 'താടി', list('none:None,goatee:Goatee,full:Full')]);
+  ['moustache', 'Moustache', list('none:None,thin:Thin,thick:Thick,curled:Curled')], ['beard', 'Beard', list('none:None,goatee:Goatee,full:Full')]);
 const baseDraw = drawWardrobe;
 drawWardrobe = () => {
   me.look = { ...EXTRA, ...lookOf(me) };

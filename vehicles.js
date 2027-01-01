@@ -178,8 +178,8 @@ function button(text, parent, onclick) {
   if (onclick) b.onclick = onclick;
   parent.append(b); return b;
 }
-button('🗺️ കേരളം', $('actions'), () => topView = !topView);
-for (const [text, way] of [['▲ മുകളിലേക്ക്', 1], ['▼ താഴേക്ക്', -1]]) {
+button('🗺️ Map', $('actions'), () => topView = !topView);
+for (const [text, way] of [['▲', 1], ['▼', -1]]) {
   const b = button(text, $('actions'));
   b.style.touchAction = 'none';
   b.onpointerdown = () => lift = way;
@@ -187,7 +187,7 @@ for (const [text, way] of [['▲ മുകളിലേക്ക്', 1], ['▼ �
   setInterval(() => b.hidden = me?.ride?.type !== 'heli', 300);
 }
 // ---------- Parked vehicles: walk up, ride, leave; they return home ----------
-const NAMES = { car: 'കാർ', auto: 'ഓട്ടോ', scooter: 'സ്കൂട്ടർ', bike: 'ബൈക്ക്', cycle: 'സൈക്കിൾ', heli: 'Helicopter' };
+const NAMES = { car: 'Car', auto: 'Auto', scooter: 'Scooter', bike: 'Bike', cycle: 'Cycle', heli: 'Helicopter' };
 const PAINTS = ['#b3001b', '#0b4fb3', '#0f7a4d', '#c7ccd1', '#1c1c22', '#d98a00', '#6a1b9a'];
 const KINDS = ['scooter', 'auto', 'car', 'bike', 'cycle'];
 const spots = [];
@@ -222,8 +222,8 @@ const goBtn = floating('', 'bottom:245px;background:#fdf6e3;color:#12372a;font-w
   me.ride = { type: near.type, color: near.color, spot: i }; me.drop = null;
   lift = 0; goBtn.hidden = true; sync();
 });
-const offBtn = floating('🚶 ഇറങ്ങുക', 'bottom:190px', () => {
-  if (alt > 1) return alert('ആദ്യം helicopter താഴെ ഇറക്കൂ (▼)');
+const offBtn = floating('🚶 Get off', 'bottom:190px', () => {
+  if (alt > 1) return alert('Land the helicopter first (▼)');
   const p = avatar.position;
   me.drop = { spot: me.ride.spot, x: p.x, z: p.z, r: avatar.rotation.y };
   me.ride = null; lift = 0;
@@ -250,6 +250,6 @@ setInterval(() => {
     if (show && far(s.at) < (s.type === 'heli' ? 6 : 4.5) && (!near || far(s.at) < far(near.at))) near = s;
   });
   goBtn.hidden = !near || !!me.ride;
-  if (near) goBtn.textContent = `${NAMES[near.type]} ഓടിക്കണോ? പോകാം ▶`;
+  if (near) goBtn.textContent = `🚘 Drive ${NAMES[near.type]}  ▶`;
   offBtn.hidden = !me.ride;
 }, 200);

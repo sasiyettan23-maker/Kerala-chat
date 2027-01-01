@@ -383,6 +383,7 @@ function noGrass(x, z) {
     lanes.some(l => Math.abs(x - l.x - Math.sign(l.x - roadX(l.z)) * 8) < 3 && Math.abs(z - l.z) < 12) ||
     pools.some(q => Math.hypot(x - q.x, z - q.z) < 7);
 }
+const treesNew = [], treesOld = [], treeSpots = [];
 { // trees in the empty land (same places for every player)
   let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const N = 1500, o = new THREE.Object3D();
@@ -390,6 +391,12 @@ function noGrass(x, z) {
     const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color }), N);
     m.frustumCulled = false; scene.add(m); return m;
   };
+  let k = 0;
+  const stems = make(new THREE.CylinderGeometry(0.14, 0.34, 3, 7), '#6d4a2d');
+  const leaves = ['#3f9b3a', '#2f7d32', '#27692b', '#57ad45'].map(c => {
+    const m = make(new THREE.IcosahedronGeometry(1.15, 0), c); m.material.flatShading = true; treesNew.push(m); return m;
+  });
+  treesNew.push(stems);
   const trunks = make(new THREE.CylinderGeometry(0.18, 0.28, 2.4, 6), '#7a5534');
   const crowns = make(new THREE.IcosahedronGeometry(1.6, 1), '#2f7d32');
   for (let n = 0, tries = 0; n < N && tries < 20000; tries++) {
@@ -397,8 +404,27 @@ function noGrass(x, z) {
     const inPlace = off < 46 && Math.abs((((z + 480) % 64) + 64) % 64 - 32) < 30;
     if (off < 14 || inPlace || nearLane(x, z, 10)) continue;
     const s = 0.7 + r() * 0.8;
+    if (n % 10 < 3) { // new look: fewer trees, each with several leaf clumps
+      o.scale.setScalar(s); o.position.set(x, 1.5 * s, z); o.rotation.set(0, n, 0); o.updateMatrix();
+      stems.setMatrixAt(k, o.matrix);
+      [[0, 3.6, 0, 1], [0.9, 2.9, 0.2, 0.8], [-0.8, 3, 0.5, 0.75], [-0.1, 2.8, -0.9, 0.8]].forEach(([dx, dy, dz, size], i) => {
+        o.position.set(x + dx * s, dy * s, z + dz * s); o.scale.setScalar(s * size); o.rotation.set(i, n + i, 0); o.updateMatrix();
+        leaves[i].setMatrixAt(k, o.matrix); leaves[i].count = k + 1;
+      });
+      o.rotation.set(0, 0, 0); stems.count = ++k; treeSpots.push([x, z, 0.35 * s]);
+    }
     o.scale.setScalar(s); o.position.set(x, 1.2 * s, z); o.updateMatrix(); trunks.setMatrixAt(n, o.matrix);
     o.position.y = 3.1 * s; o.updateMatrix(); crowns.setMatrixAt(n, o.matrix); n++;
     trunks.count = crowns.count = n;
   }
+  treesOld.push(trunks, crowns);
 }
+
+// Solid things the character and vehicles bump into: [minX, minZ, maxX, maxZ]
+const solids = [];
+scene.updateMatrixWorld(true);
+scene.traverse(m => {
+  if (!m.isMesh || m.isInstancedMesh) return;
+  const b = new THREE.Box3().setFromObject(m);
+  if (b.min.y < 1.5 && b.max.y > 0.6 && b.max.x - b.min.x < 30 && b.max.z - b.min.z < 30) solids.push([b.min.x, b.min.z, b.max.x, b.max.z]);
+});

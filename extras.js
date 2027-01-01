@@ -32,7 +32,7 @@ animateAvatar = (g, t, moving, dt) => {
 };
 
 // ---------- Collectibles ----------
-const ITEMS = [['ഏലക്ക', '🌿', 250], ['ചക്ക', '🍈', 200], ['കുട', '☂️', 100], ['മാങ്ങ', '🥭', 100], ['പൂവ്', '🌸', 50]];
+const ITEMS = [['Cardamom', '🌿', 250], ['Jackfruit', '🍈', 200], ['Umbrella', '☂️', 100], ['Mango', '🥭', 100], ['Flower', '🌸', 50]];
 function icon(emoji, name) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d'), glow = x.createRadialGradient(64, 64, 5, 64, 64, 62);
@@ -303,7 +303,7 @@ $('punch').onclick = punch;
 // Location list with a small Kerala map
 const SHAPE = '8,4 24,10 38,34 56,42 62,58 76,66 72,84 86,100 82,118 92,132 84,150 96,166 88,184 92,204 80,212 62,194 52,170 46,146 38,122 32,96 22,66 12,36';
 $('mapBtn').onclick = () => {
-  $('mapTitle').textContent = 'സ്ഥലങ്ങൾ'; $('modal').hidden = false;
+  $('mapTitle').textContent = 'Places'; $('modal').hidden = false;
   const list = $('list'); list.className = 'places';
   const dots = DISTRICTS.map((d, i) => `<circle cx="${18 + i * 4.8}" cy="${18 + i * 13.5}" r="3.5" fill="${d.name === me.district ? '#e01b24' : '#12372a'}"/>`).join('');
   list.innerHTML = `<svg id="kmap" viewBox="0 0 100 220"><polygon points="${SHAPE}" fill="#aab877"/>${dots}</svg>`;
@@ -311,11 +311,11 @@ $('mapBtn').onclick = () => {
   const head = text => { const h = document.createElement('h4'); h.textContent = text; list.append(h); };
   const row = (d, p) => {
     const x = document.createElement('button'), n = count(p);
-    x.textContent = p.ml + (n ? `  👥 ${n}` : ''); x.onclick = () => teleport(d, p); list.append(x);
+    x.textContent = p.name + (n ? `  👥 ${n}` : ''); x.onclick = () => teleport(d, p); list.append(x);
   };
   const busy = DISTRICTS.flatMap(d => d.places.map(p => [d, p])).filter(([, p]) => count(p))
     .sort((a, b) => count(b[1]) - count(a[1])).slice(0, 3);
-  if (busy.length) { head('🔥 തിരക്കുള്ള സ്ഥലങ്ങൾ'); busy.forEach(x => row(...x)); }
+  if (busy.length) { head('🔥 Busy places'); busy.forEach(x => row(...x)); }
   DISTRICTS.forEach((d, i) => { head(`${String(i + 1).padStart(2, '0')} ${d.ml}`); d.places.forEach(p => row(d, p)); });
 };
 })();
@@ -363,16 +363,7 @@ function cross(box, close) {
 cross(document.querySelector('#modal .card'), () => $('modal').hidden = true);
 ['profile', 'wardrobe', 'emo', 'panel'].forEach(id => cross($(id)));
 
-// the "drive this vehicle?" card
-let skipped = null;
-const no = floating('✕', 'bottom:285px;background:#e5484d;color:#fff;font-size:14px', () => skipped = near);
-goBtn.style.fontSize = '13px';
-setInterval(() => {
-  if (!near) skipped = null;
-  const off = near && near === skipped;
-  goBtn.style.display = off ? 'none' : '';
-  no.hidden = goBtn.hidden || off;
-}, 100);
+
 })();
 
 // ---------- Keep cards low so the character stays visible ----------
@@ -496,7 +487,7 @@ function burst(x, y, z, color) {
 }
 function light(n) { const c = crackers[n]; if (c && c.g.visible && !c.lit && !c.back) c.lit = performance.now() + 2000; }
 let close = -1;
-const fire = floating('🧨 തീ കൊടുക്കൂ', 'bottom:275px;background:#e4572e;color:#fff;font-size:13px', () => {
+const fire = floating('🧨 Light it', 'bottom:275px;background:#e4572e;color:#fff;font-size:13px', () => {
   if (close < 0) return;
   audio(); light(close); socket.emit('act', { kind: 'boom', name: String(close) });
 });
@@ -677,7 +668,7 @@ function pop(vol) {
 }
 const light = n => { const s = strings[n]; if (s && !s.start && !s.gone) s.start = performance.now(); };
 let close = -1;
-const button = floating('🧨 മാലപ്പടക്കം കത്തിക്കൂ', 'bottom:320px;background:#c1121f;color:#fff;font-size:13px', () => {
+const button = floating('🧨 Light crackers', 'bottom:320px;background:#c1121f;color:#fff;font-size:13px', () => {
   if (close < 0) return;
   pop(.01); light(close); socket.emit('act', { kind: 'mala', name: String(close) });
 });

@@ -5,7 +5,7 @@ const io = require('socket.io')(server);
 // Game files sit next to server.js. Only these are sent to players.
 const path = require('path');
 const crypto = require('crypto');
-for (const f of ['index.html', 'style.css', 'world.js', 'game.js', 'wardrobe.js', 'vehicles.js', 'extras.js', 'models.js', 'friends.js', 'battery.js'])
+for (const f of ['index.html', 'style.css', 'world.js', 'game.js', 'wardrobe.js', 'vehicles.js', 'extras.js', 'models.js', 'friends.js', 'battery.js', 'upgrades.js'])
   app.get(f === 'index.html' ? ['/', '/index.html'] : '/' + f, (req, res) => res.sendFile(path.join(__dirname, f)));
 
 const players = {};
