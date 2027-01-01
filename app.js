@@ -2,7 +2,7 @@
    Add your Firebase Web App config below to activate Google sign-in and live presence. */
 const FIREBASE_CONFIG = {
   apiKey: "YOUR_FIREBASE_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  authDomain: "YOUR_PROJECT.kerala-chat-tmt4.onrender.com",
   databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
   projectId: "YOUR_PROJECT",
   appId: "YOUR_FIREBASE_APP_ID"
