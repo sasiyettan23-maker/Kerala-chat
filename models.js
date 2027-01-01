@@ -131,5 +131,5 @@ b.onclick = () => {
   on = !on; name(); swaps.forEach(show); palmsNearMe();
   try { localStorage.setItem('models', on ? 'on' : 'off'); } catch {}
 };
-name(); $('actions').append(b);
+name(); $('profile').insertBefore(b, $('profile').querySelector('[data-close]'));
 })();

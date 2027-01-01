@@ -178,7 +178,6 @@ function button(text, parent, onclick) {
   if (onclick) b.onclick = onclick;
   parent.append(b); return b;
 }
-button('🗺️ Map', $('actions'), () => topView = !topView);
 for (const [text, way] of [['▲', 1], ['▼', -1]]) {
   const b = button(text, $('actions'));
   b.style.touchAction = 'none';
