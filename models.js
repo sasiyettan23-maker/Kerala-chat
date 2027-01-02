@@ -3,7 +3,7 @@
 const BASE = 'https://raw.githubusercontent.com/ChrisWu132/real-3d-models/8048e789871e89d5044d801a0cf975e5cabfd395/glb/';
 // name: [file, real height in metres]
 const LIST = {
-  palm: ['coconut_palm_tree', 7.5], auto: ['auto_rickshaw', 2.15], car: ['hatchback_car', 1.5],
+   auto: ['auto_rickshaw', 2.15], car: ['hatchback_car', 1.5],
   scooter: ['modern_commuter_scooter', 1.3], bike: ['cafe_racer_motorcycle', 1.45], cycle: ['roadster_bicycle', 1.6],
   heli: ['civilian_utility_helicopter', 2.9], boat: ['wooden_canoe', 2.9], bench: ['park_bench', 0.95],
   stall: ['market_stall', 3.5], goat: ['farm_goat', 0.85], cow: ['holstein_cow', 1.45], hen: ['farm_chicken', 0.42]
@@ -99,36 +99,16 @@ if (typeof animals !== 'undefined') animals.forEach((a, i) => {
   swap(kind, a.g, [...a.g.children], n => n.scale.setScalar(1 / a.g.scale.x));
 });
 
-// Palms: detailed model only for the nearest ones, to stay smooth
-const pool = [];
-load('palm').then(proto => {
-  for (let i = 0; i < 12; i++) { const n = proto.clone(); n.visible = false; scene.add(n); pool.push(n); }
-}).catch(e => console.warn('Model not loaded: palm', e));
-
-function palmsNearMe() {
-  const p = camera.position;
-  const close = !on || !pool.length ? [] : palms
-    .map(top => ({ top, d: Math.hypot(top.parent.position.x - p.x, top.parent.position.z - p.z) }))
-    .filter(q => q.d < 70).sort((a, b) => a.d - b.d).slice(0, pool.length);
-  const used = new Set(close.map(q => q.top));
-  for (const top of palms) top.parent.visible = !used.has(top);
-  pool.forEach((n, i) => {
-    n.visible = !!close[i];
-    if (close[i]) { n.position.copy(close[i].top.parent.position); n.userData.top = close[i].top; }
-  });
-}
 setInterval(() => {
-  palmsNearMe();
   swaps = swaps.filter(s => s.neu.parent === scene || s.neu.parent?.parent); // forget removed vehicles
 }, 400);
-setInterval(() => pool.forEach(n => { if (n.visible) n.rotation.z = n.userData.top.rotation.z * 0.3; }), 50);
 
 // On/off switch
 const b = document.createElement('button');
 b.className = 'glass';
 const name = () => b.textContent = on ? '✨ 3D: On' : '✨ 3D: Off';
 b.onclick = () => {
-  on = !on; name(); swaps.forEach(show); palmsNearMe();
+  on = !on; name(); swaps.forEach(show);
   try { localStorage.setItem('models', on ? 'on' : 'off'); } catch {}
 };
 name(); $('profile').insertBefore(b, $('profile').querySelector('[data-close]'));
