@@ -1,15 +1,15 @@
 // The 3D world: scenery, districts and avatars
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#bfe0ff');
-scene.fog = new THREE.Fog('#bfe0ff', 70, 220);
+scene.background = new THREE.Color('#f8ad75');
+scene.fog = new THREE.Fog('#f8ad75', 50, 130);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 300);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight('#dcefff', '#5c8f3a', 0.85));
-const sun = new THREE.DirectionalLight('#fff3d6', 0.8);
+scene.add(new THREE.HemisphereLight('#ffe3c2', '#2f6b45', 0.75));
+const sun = new THREE.DirectionalLight('#ffb060', 0.9);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
 scene.add(sun, sun.target);
@@ -47,7 +47,7 @@ const roadX = z => 26 * Math.sin(z / 55) + 9 * Math.sin(z / 23);
   s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h);
   const geo = new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelThickness: 1.6, bevelSize: 5, bevelSegments: 1, curveSegments: 24 });
   geo.rotateX(-Math.PI / 2).translate(0, -1.8, -32);
-  mesh(geo, '#6fbb3c', 0, 0, 0).castShadow = false;
+  mesh(geo, '#63ab43', 0, 0, 0).castShadow = false;
 }
 const waters = [];
 function water(w, d, x, y, z) {
@@ -70,23 +70,21 @@ function ribbon(offset, width, y, color) {
   g.setIndex(idx); g.computeVertexNormals();
   mesh(g, color, 0, 0, 0).castShadow = false;
 }
-ribbon(0, 10, 0.04, '#a8906c');
+ribbon(0, 10, 0.04, '#55535a');
 ribbon(-4.6, 0.25, 0.06, '#ffffff');
 ribbon(4.6, 0.25, 0.06, '#ffffff');
 for (let z = -492; z < 430; z += 6)
   box(0.3, 0.02, 2.6, '#ffd84d', roadX(z), 0.07, z).rotation.y = Math.atan(roadX(z + 0.5) - roadX(z - 0.5));
 
 const palms = [];
-function lump(r, color, x, y, z, p) {
-  const geo = new THREE.SphereGeometry(r, 18, 14), v = geo.attributes.position;
-  for (let i = 0; i < v.count; i++) { const k = 1 + 0.16 * Math.sin(v.getX(i) * 7) * Math.sin(v.getY(i) * 6 + v.getZ(i) * 5); v.setXYZ(i, v.getX(i) * k, v.getY(i) * k, v.getZ(i) * k); }
-  geo.computeVertexNormals(); return mesh(geo, color, x, y, z, p);
-}
 function palm(x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
-  cyl(0.22, 0.5, 5, '#8b6a48', 0, 2.5, 0, g);
+  cyl(0.18, 0.3, 5, '#8a6240', 0, 2.5, 0, g);
   const top = new THREE.Group(); top.position.y = 5; g.add(top);
-  [[0, 1, 0, 2], [1.5, 0, 0.3, 1.4], [-1.4, 0.2, -0.3, 1.5], [0.2, 2.4, 0, 1.3]].forEach(([dx, dy, dz, r], i) => lump(r, ['#4f9a35', '#66ad3e', '#3f8630', '#7cbd48'][i], dx, dy, dz, top));
+  for (let i = 0; i < 6; i++) {
+    const leaf = new THREE.Group(); leaf.rotation.y = i * Math.PI / 3; top.add(leaf);
+    box(2.4, 0.08, 0.6, '#2f8f3a', 1.2, -0.2, 0, leaf).rotation.z = -0.35;
+  }
   palms.push(top);
 }
 const nearBoard = z => { const m = (((z + 478) % 64) + 64) % 64; return m < 7 || m > 57; }; // keep district boards clear
@@ -358,16 +356,6 @@ const waves = animateWorld;
 animateWorld = t => { waves(t); jumpFish(t); };
 
 // ---------- Village roads, streams (thodu), small bridges, houses, trees ----------
-function farmhouse(x, z) {
-  box(4.2, 2.8, 3.4, '#b8453a', x, 1.4, z);
-  for (const s of [-1, 1]) {
-    box(2.75, 0.18, 3.9, '#5d6670', x + s * 1.08, 3.52, z).rotation.z = -s * 0.65;
-    for (const f of [-1.72, 1.72]) { box(0.8, 0.9, 0.06, '#fff8ea', x + s * 1.2, 1.7, z + f); box(0.6, 0.7, 0.08, '#6fa8d6', x + s * 1.2, 1.7, z + f); }
-  }
-  const gable = new THREE.CylinderGeometry(0.01, 2.45, 1.6, 4, 1).rotateY(Math.PI / 4).scale(1.2, 1, 0.97);
-  mesh(gable, '#b8453a', x, 3.4, z);
-  for (const f of [-1.75, 1.75]) box(0.8, 1.5, 0.08, '#fff8ea', x, 0.75, z + f);
-}
 const lanes = [];
 DISTRICTS.forEach((d, i) => {
   const mid = (i - 7) * 64;
@@ -383,7 +371,8 @@ DISTRICTS.forEach((d, i) => {
       for (let k = -3; k <= 3; k += 1.5) box(0.14, 0.8, 0.14, '#e9e4d8', at(50) + k, 0.6, z + e);
     }
     for (const [n, dz, wall] of [[63, -5, '#f1dca7'], [72, 5, '#d9e8d0'], [78, -5, '#f3c9b0']]) {
-      farmhouse(at(n), z + dz);
+      box(4, 2.4, 3.4, wall, at(n), 1.2, z + dz);
+      cone(3.4, 1.6, '#a63d2f', at(n), 3.2, z + dz).rotation.y = Math.PI / 4;
     }
   }
 });
@@ -405,7 +394,7 @@ const treesNew = [], treesOld = [], treeSpots = [];
   let k = 0;
   const stems = make(new THREE.CylinderGeometry(0.14, 0.34, 3, 7), '#6d4a2d');
   const leaves = ['#3f9b3a', '#2f7d32', '#27692b', '#57ad45'].map(c => {
-    const m = make(new THREE.SphereGeometry(1.15, 14, 10), c); treesNew.push(m); return m;
+    const m = make(new THREE.IcosahedronGeometry(1.15, 0), c); m.material.flatShading = true; treesNew.push(m); return m;
   });
   treesNew.push(stems);
   const trunks = make(new THREE.CylinderGeometry(0.18, 0.28, 2.4, 6), '#7a5534');
@@ -430,67 +419,6 @@ const treesNew = [], treesOld = [], treeSpots = [];
   }
   treesOld.push(trunks, crowns);
 }
-
-// ---------- Meadow world: windmills, washing lines, flowers, cloud sky ----------
-const spinners = [], cloths = [];
-DISTRICTS.forEach((d, i) => {
-  const mid = (i - 7) * 64, side = i % 2 ? 1 : -1, x = roadX(mid + 16) + side * 44, z = mid + 16;
-  cyl(1.3, 2.3, 7, '#cbb89a', x, 3.5, z); cone(1.9, 2, '#8a5b3c', x, 8, z); box(0.9, 1.6, 0.2, '#6b4226', x, 0.8, z + 2.2);
-  const fan = new THREE.Group(); fan.position.set(x, 6.6, z + 2.1); scene.add(fan); spinners.push(fan);
-  for (let k = 0; k < 4; k++) { const arm = new THREE.Group(); arm.rotation.z = k * Math.PI / 2; fan.add(arm); box(0.16, 5, 0.1, '#6b4226', 0, 2.5, 0, arm); box(1.1, 3.6, 0.04, '#efe6d0', 0.6, 3, 0, arm); }
-  const lx = roadX(mid - 10) - side * 17, lz = mid - 10;
-  for (const e of [-3, 3]) cyl(0.08, 0.1, 2.6, '#8a6240', lx + e, 1.3, lz);
-  box(6, 0.03, 0.03, '#eeeeee', lx, 2.45, lz);
-  ['#ffffff', '#f6d55c', '#9ec9f0'].forEach((c, k) => {
-    const cloth = new THREE.Group(); cloth.position.set(lx - 1.8 + k * 1.8, 2.45, lz); scene.add(cloth); cloths.push(cloth);
-    box(1.3, 1.2, 0.03, c, 0, -0.6, 0, cloth);
-  });
-});
-{ // sunflower patches beside the road
-  const N = 900, o = new THREE.Object3D();
-  const parts = [[new THREE.CylinderGeometry(0.03, 0.04, 1.2, 5).translate(0, 0.6, 0), '#3f7f2a'], [new THREE.CircleGeometry(0.3, 12).translate(0, 1.25, 0), '#ffc81e'], [new THREE.CircleGeometry(0.12, 10).translate(0, 1.25, 0.01), '#5a3413']]
-    .map(([g, c]) => { const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }), N); m.frustumCulled = false; scene.add(m); return m; });
-  for (let i = 0; i < N; i++) {
-    const z = (Math.floor(i / 45) - 10) * 48 + (i % 9) * 0.8, x = roadX(z) + (Math.floor(i / 45) % 2 ? 1 : -1) * (7 + Math.floor(i % 45 / 9) * 0.8);
-    o.position.set(x, 0, z); o.scale.setScalar(0.8 + (i % 7) * 0.06); o.rotation.y = Math.sin(i) * 0.5; o.updateMatrix(); parts.forEach(m => m.setMatrixAt(i, o.matrix));
-  }
-}
-const skyDome = (() => { // blue sky, tall clouds and far hills painted on a big dome
-  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d');
-  const bg = g.createLinearGradient(0, 0, 0, 512); bg.addColorStop(0, '#0d55b8'); bg.addColorStop(0.65, '#4a9be8'); bg.addColorStop(1, '#bfe0ff');
-  g.fillStyle = bg; g.fillRect(0, 0, 2048, 1024);
-  let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
-  const puff = (x, y, q, col) => { const p = g.createRadialGradient(x, y, q * 0.3, x, y, q); p.addColorStop(0, col); p.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = p; g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); };
-  for (let n = 0; n < 14; n++) {
-    const cx = 80 + n * 140 + r() * 60, base = 390 + r() * 70, tall = 60 + r() * 170;
-    for (let i = 0; i < 90; i++) { const h = r(), x = cx + (r() - 0.5) * 220 * (1 - h * 0.75), y = base - h * tall, q = 14 + r() * 30; puff(x, y + 9, q, 'rgba(176,196,226,.9)'); puff(x - 3, y - 3, q * 0.85, 'rgba(255,255,255,.95)'); }
-  }
-  for (const [y, col, amp] of [[478, '#6f9fb4', 26], [496, '#4f8a5a', 20], [510, '#5b9c3c', 10]]) {
-    g.fillStyle = col; g.beginPath(); g.moveTo(0, 1024);
-    for (let x = 0; x <= 2048; x += 8) { const a = x / 2048 * Math.PI * 2; g.lineTo(x, y - amp * (Math.sin(a * 5 + y) + 0.5 * Math.sin(a * 13))); }
-    g.lineTo(2048, 1024); g.fill();
-  }
-  const m = new THREE.Mesh(new THREE.SphereGeometry(250, 32, 24), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.BackSide, fog: false, depthWrite: false, depthTest: false }));
-  m.renderOrder = -1; m.frustumCulled = false; scene.add(m); return m;
-})();
-const daisies = [[new THREE.CircleGeometry(0.16, 9).rotateX(-Math.PI / 2).translate(0, 0.28, 0), '#ffffff'], [new THREE.CircleGeometry(0.06, 7).rotateX(-Math.PI / 2).translate(0, 0.29, 0), '#ffc400']]
-  .map(([g, c]) => { const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: c }), 600); m.frustumCulled = false; scene.add(m); return m; });
-let bloomX = 1e9, bloomZ = 1e9;
-function meadow(t) {
-  skyDome.position.copy(camera.position);
-  spinners.forEach((f, i) => f.rotation.z = t * 0.6 + i);
-  cloths.forEach((c, i) => c.rotation.x = 0.25 + Math.sin(t * 2.4 + i) * 0.2);
-  const cx = camera.position.x, cz = camera.position.z;
-  if (Math.hypot(cx - bloomX, cz - bloomZ) < 6) return;
-  bloomX = cx; bloomZ = cz; const o = new THREE.Object3D(), wrap = (v, c) => c + ((((v - c) % 60) + 90) % 60) - 30;
-  for (let i = 0; i < 600; i++) {
-    const x = wrap((i * 37.77) % 60, cx), z = wrap((i * 17.31 + i * i * 0.07) % 60, cz);
-    o.position.set(x, 0, z); o.scale.setScalar(noGrass(x, z) ? 0 : 0.7 + (i % 5) * 0.12); o.updateMatrix(); daisies.forEach(m => m.setMatrixAt(i, o.matrix));
-  }
-  daisies.forEach(m => m.instanceMatrix.needsUpdate = true);
-}
-const beforeMeadow = animateWorld;
-animateWorld = t => { beforeMeadow(t); meadow(t); };
 
 // Solid things the character and vehicles bump into: [minX, minZ, maxX, maxZ]
 const solids = [];
