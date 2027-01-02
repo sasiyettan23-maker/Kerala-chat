@@ -5,7 +5,7 @@ const io = require('socket.io')(server);
 // Game files sit next to server.js. Only these are sent to players.
 const path = require('path');
 const crypto = require('crypto');
-for (const f of ['index.html', 'style.css', 'world.js', 'game.js', 'wardrobe.js', 'vehicles.js', 'extras.js', 'models.js', 'friends.js', 'battery.js', 'upgrades.js'])
+for (const f of ['index.html', 'style.css', 'world.js', 'game.js', 'wardrobe.js', 'vehicles.js', 'extras.js', 'models.js', 'friends.js', 'battery.js', 'upgrades.js', 'village.js'])
   app.get(f === 'index.html' ? ['/', '/index.html'] : '/' + f, (req, res) => res.sendFile(path.join(__dirname, f)));
 
 const players = {};
@@ -24,7 +24,7 @@ function cleanLook(l) {
   return out;
 }
 
-const cleanRide = r => r && typeof r === 'object' ? { type: str(r.type, 8), color: str(r.color, 7), spot: num(r.spot) } : null;
+const cleanRide = r => r && typeof r === 'object' ? { type: str(r.type, 8), color: str(r.color, 7), spot: num(r.spot), host: r.host ? str(r.host, 40) : undefined } : null;
 
 const cleanDrop = d => d && typeof d === 'object' ? { spot: num(d.spot), x: num(d.x), z: num(d.z), r: num(d.r) } : null;
 
